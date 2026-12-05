@@ -1,7 +1,20 @@
-const fs = require('fs');
-let src = fs.readFileSync('original.html', 'utf8');
-const net = fs.readFileSync('net.js', 'utf8');
-function rep(a, b) { const n = src.split(a).length - 1; if (n !== 1) { console.error('expected 1 got ' + n + ': ' + a.slice(0, 80)); process.exit(1); } src = src.split(a).join(b); }
+// 원본 게임(src/original.html) + 온라인 코드(src/net.js) → 온라인 버전(index.html)
+// 사용법: node src/build.js [출력 파일]   (기본: 저장소 맨 위의 index.html)
+const fs = require('fs'), path = require('path'), crypto = require('crypto');
+const ORIG = path.join(__dirname, 'original.html'), NETJS = path.join(__dirname, 'net.js');
+const OUT = path.resolve(process.argv[2] || path.join(__dirname, '..', 'index.html'));
+let src = fs.readFileSync(ORIG, 'utf8').replace(/^﻿/, '').replace(/\r\n/g, '\n');
+let net = fs.readFileSync(NETJS, 'utf8').replace(/\r\n/g, '\n');
+if (src.indexOf('var NET_VER') >= 0) { console.error('이 파일은 이미 온라인 버전이에요. 온라인 기능을 넣기 전의 원본 HTML을 주세요.'); process.exit(2); }
+// 원본+온라인 코드 내용으로 버전 번호를 자동으로 만든다 → 다른 빌드끼리는 접속할 때 "버전이 달라요"로 막힘
+const ver = crypto.createHash('sha1').update(src).update(net).digest('hex').slice(0, 8);
+net = net.replace("var NET_VER = 'sf-online-1'", "var NET_VER = 'sf-online-" + ver + "'");
+const failed = [];
+function rep(a, b, optional) {
+  const n = src.split(a).length - 1;
+  if (n !== 1) { if (!optional) failed.push((n === 0 ? '못 찾음' : n + '군데 있음') + ': ' + a.split('\n')[0].trim().slice(0, 90)); return; }
+  src = src.split(a).join(b);
+}
 // deterministic randomness during simulation
 rep("function rnd(a, b) { return a + Math.random() * (b - a); }",
     "var simRng = null;\nfunction rnd(a, b) { return a + (simRng ? simRng() : Math.random()) * (b - a); }")
@@ -78,6 +91,24 @@ rep("var n = 0; while (acc >= STEP && n < 5) { frame(); acc -= STEP; n++; }",
 rep("var last = performance.now(), acc = 0, STEP = 1000 / 60;",
     net + "\nvar last = performance.now(), acc = 0, STEP = 1000 / 60;")
 rep("window.__game = game;", "window.__game = game; window.__net = NET;")
-rep("<title>스틱파이터즈</title>", "<title>스틱파이터즈 (온라인)</title>")
-rep("aria-label=\"2인용 대전격투 게임 화면\"", "aria-label=\"2인용 대전격투 게임 화면 (온라인 대전 지원)\"")
-fs.writeFileSync(process.argv[2], src); console.log('ok', src.length);
+rep("<title>스틱파이터즈</title>", "<title>스틱파이터즈 (온라인)</title>", true)
+rep("aria-label=\"2인용 대전격투 게임 화면\"", "aria-label=\"2인용 대전격투 게임 화면 (온라인 대전 지원)\"", true)
+
+if (failed.length) {
+  console.error('온라인 기능을 붙일 자리를 찾지 못했어요 (' + failed.length + '곳). 원본 코드의 해당 부분이 바뀐 것 같아요:');
+  failed.forEach(function (f) { console.error('  - ' + f); });
+  process.exit(3);
+}
+// 스크립트 문법 검사
+const scripts = src.split('<script>').slice(1).map(function (x) { return x.split('</script>')[0]; });
+const main = scripts.reduce(function (a, b) { return b.length > a.length && b.indexOf('var NET_VER') >= 0 ? b : a; }, '');
+try { new Function(main); } catch (e) { console.error('만들어진 게임 코드에 문법 오류가 있어요: ' + e.message); process.exit(4); }
+// 시뮬레이션에서 Math.random을 직접 쓰면 두 화면이 어긋날 수 있다 (자동 보정은 되지만 알려 준다)
+const known = ['(simRng ? simRng() : Math.random())', 'd[i] = Math.random() * 2 - 1', 's.start(t, Math.random() * 0.4)', 'NET_CODECH[Math.floor(Math.random()', 'Math.floor(Math.random() * 4294967295)'];
+main.split('\n').forEach(function (line, i) {
+  if (line.indexOf('Math.random') < 0) return;
+  if (known.some(function (k) { return line.indexOf(k) >= 0; })) return;
+  console.warn('주의: Math.random을 직접 쓰는 줄이 있어요 (온라인에서 화면이 어긋날 수 있음, 가능하면 rnd()로): ' + line.trim().slice(0, 100));
+});
+fs.writeFileSync(OUT, src);
+console.log('완료: ' + path.basename(OUT) + ' (' + Math.round(src.length / 1024) + 'KB, 버전 sf-online-' + ver + ')');

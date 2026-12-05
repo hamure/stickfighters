@@ -11,9 +11,22 @@
 
 조작은 왼손 세트(WASD · F G H R · 왼쪽 Shift)나 오른손 세트(방향키 · 숫자패드 1 2 3 · Enter · 오른쪽 Shift) 중 편한 쪽을 쓰면 됩니다.
 
+## 게임 업데이트하기 (새 원본 HTML → 온라인 버전)
+새로 고친 원본 게임 HTML(예: `스틱파이터즈(ltj).html`)이 생기면:
+
+- **가장 쉬운 방법:** 그 HTML 파일을 `업데이트.bat` 위로 끌어다 놓기 (더블클릭하면 파일 고르는 창이 떠요)
+- **명령어:** `.\update.ps1 "C:\Users\hamur\Downloads\스틱파이터즈(ltj).html"`
+  - 커밋만 하고 올리지 않으려면 끝에 `-NoPush`
+
+스크립트가 하는 일: 원본을 `src/original.html`로 교체 → 온라인 버전 `index.html` 생성(문법 검사 포함) → 커밋 → GitHub에 올리기. 1~2분 뒤 사이트에 반영돼요.
+버전 번호는 내용에 따라 자동으로 바뀌어서, 예전 버전과 새 버전은 서로 접속되지 않아요(새로고침하면 해결).
+
+원본 코드에서 온라인 기능을 붙이는 자리가 바뀌었으면 "자리를 찾지 못했어요"라는 메시지와 함께 아무것도 바꾸지 않고 멈춰요. 그 메시지를 Claude에게 보여 주면 `src/build.js`를 맞춰 고칠 수 있어요.
+
 ## 파일 구성
 - `index.html` — 게임 (이 파일 하나로 실행됩니다)
 - `src/original.html` — 온라인 기능을 넣기 전 원본
 - `src/net.js` — 온라인 대전 코드 (PeerJS/WebRTC, 입력 지연 락스텝)
-- `src/build.js` — 원본 + `net.js`로 `index.html`을 만드는 스크립트: `cd src && node build.js ../index.html`
+- `src/build.js` — 원본 + `net.js`로 `index.html`을 만드는 스크립트: `node src/build.js`
+- `update.ps1`, `업데이트.bat` — 위의 업데이트 과정을 한 번에 하는 스크립트
 - `src/serve.js` — 테스트용 로컬 서버 (http://localhost:8765)
