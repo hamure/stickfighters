@@ -174,6 +174,7 @@ function pollHuman() {
     BTN.forEach(function (b) { oo['p' + b] = (oo[b] && !PREV[q][b]) || !!latch[q][b]; if (latch[q][b]) oo[b] = true; });
     latch[q] = {};
   }
+  netApplyRemote();
 }
 function sysPressed(c) { return !!sys[c]; }
 function sysClear() { sys = {}; }
@@ -2007,7 +2008,8 @@ var PATCHES = [
   ['대포 이동 · 기본 맵 수정', ['대포에 탄 채로 ←→ 굴려서 옮기기, 특수 키로 내리기', '경기 끝 승리 음성 삭제', '배경 편집에서 기본 맵도 직접 수정 (처음 상태로 되돌리기)']],
   ['업데이트 노트', ['처음 화면 왼쪽 위에 패치 기록 (최신이 위, 마우스 휠로 넘기기)']],
   ['보스전 · 웨이브', ['보스전: 쓰러뜨릴 수 없는 흑기사 대왕을 막기 (30초마다 분노) · 버틴 시간·대미지 기록', '웨이브: 단검병·검병·철퇴 방패병, 10웨이브마다 대검 기사 · 최고 웨이브 기록', '맞은 횟수로 쓰러지는 적 (방패는 2번 맞으면 부러짐)', '혼자 · AI와 협동 · 2인 협동 · AI 관전 (C 키)', '왕이 쓰러지면 게임 오버 · R 다시 하기']],
-  ['인원 고르기 창', ['보스전·웨이브를 시작하면 혼자 하기 · AI와 함께 · 2인 협동 · AI 구경 중에서 고르기 (↑↓ · 숫자 1~4 · 클릭)']]
+  ['인원 고르기 창', ['보스전·웨이브를 시작하면 혼자 하기 · AI와 함께 · 2인 협동 · AI 구경 중에서 고르기 (↑↓ · 숫자 1~4 · 클릭)']],
+  ['네트워크 대전', ['처음 화면에서 N → 방 만들기 · 6자리 코드나 초대 링크로 친구 참가', '친구는 2P: 2인 대전 · 보스전/웨이브 2인 협동을 인터넷으로', '방장 컴퓨터가 계산하고 친구 화면에 그대로 보내 줌 · 네트워크 중엔 건설·폐허 단계 꺼짐']]
 ];
 function patchText() {
   var out = [];
@@ -2044,6 +2046,8 @@ class TitleScene extends Phaser.Scene {
     this.start = new OText(this, W / 2, 884, 44, '#ffe23c', '#000000');
     this.help = this.add.text(W / 2, 960, '', { fontFamily: FONT, fontSize: '26px', fontStyle: '700', color: '#ffffff', align: 'center', lineSpacing: 10 }).setOrigin(0.5, 0);
     this.help.setAlpha(0.9);
+    this.netT = new OText(this, W - 28, 34, 28, '#9ae6ff', '#000000', 'right');
+    this.netS = new OText(this, W - 28, 74, 22, '#ffffff', '#000000', 'right');
     // 보스전·웨이브 시작 전 인원 고르기 창
     this.pick = null;
     this.pkG = this.add.graphics().setDepth(30);
@@ -2086,7 +2090,7 @@ class TitleScene extends Phaser.Scene {
     initAudio(); sfx('select', 0); voice('vs');
     var md = MODES[ms.mode][0], dm = isDefMode(md);
     var data = { mode: md, p1: CH_KEYS[ms.p1], p2: CH_KEYS[ms.p2], wins: [0, 0], round: 1, layout: layoutId, fromEditor: !!fromEditor, party: PARTIES[ms.party][0],
-      opts: { build: !dm && !fromEditor && ms.build, ruins: !dm && !fromEditor && ms.ruins } };
+      opts: { build: !dm && !fromEditor && ms.build && !netHost(), ruins: !dm && !fromEditor && ms.ruins && !netHost() } };
     if (data.opts.build) {
       prepareRound('build', toFull(getLayout(layoutId)), data, this, function (L) {
         data.layoutData = L; data.builtRef = L; self.scene.resume(); self.scene.start('Battle', data);
@@ -2103,6 +2107,7 @@ class TitleScene extends Phaser.Scene {
     if (this.pendingEd) { var pe = this.pendingEd; this.pendingEd = null; this.openEditor(pe); return; }
     pollHuman();
     if (this.pick) { this.pickTick(); return; }
+    if (sysPressed('KeyN')) { sysClear(); netOpenUI(); return; }
     if (sysPressed('KeyB')) this.cycleLayout(1);
     if (sysPressed('KeyE')) { sysClear(); this.openEditor(null); return; }
     var ms = menuState, mv = 0, dmode = isDefMode(MODES[ms.mode][0]);
@@ -2118,6 +2123,7 @@ class TitleScene extends Phaser.Scene {
       var c = this.click;
       MODES.forEach(function (m, i) { if (Math.abs(c.x - W / 2) < 200 && Math.abs(c.y - (MODE_Y0 + i * MODE_DY)) < 22) { ms.mode = i; sfx('tick', 0); } });
       if (Math.abs(c.x - W / 2) < 260 && Math.abs(c.y - 884) < 34) go = true;
+      if (c.x > W - 420 && c.y < 96) { this.click = null; sysClear(); netOpenUI(); return; }
       if (Math.abs(c.y - 812) < 20 && Math.abs(c.x - W / 2) < 290 && !isDefMode(MODES[ms.mode][0])) { if (c.x < W / 2) ms.build = !ms.build; else ms.ruins = !ms.ruins; saveOpts(); sfx('tick', 0); }
       if (Math.abs(c.x - W / 2) < 300 && Math.abs(c.y - 728) < 22) this.cycleLayout(c.x < W / 2 ? -1 : 1);
       if (Math.abs(c.x - W / 2) < 230 && Math.abs(c.y - 770) < 22) { this.click = null; sysClear(); this.openEditor(null); return; }
@@ -2222,6 +2228,8 @@ class TitleScene extends Phaser.Scene {
     } else this.optT.set('[C] 건설 단계: ' + (menuState.build ? '켬' : '끔') + '     [V] 폐허 이어하기: ' + (menuState.ruins ? '켬' : '끔'));
     this.start.set('Enter / F / 클릭: 시작').setAlpha(0.55 + 0.45 * Math.sin(t / 10));
     this.drawPick(c1, c2, md);
+    this.netT.set('[N] 네트워크 대전');
+    var nl = netStatusLine(); this.netS.set(nl ? nl + (netHost() ? (md === '2p' || (dm) ? '' : '\n(친구가 조작하려면 2인 대전 · 보스전/웨이브 2인 협동)') : '') : '친구와 인터넷으로 1:1 · 협동');
     this.help.setText(dm ? '모드: W S 또는 ↑ ↓   ·   캐릭터: 1P A D / 동료 ← →   ·   시작하면 혼자 · AI와 함께 · 2인 협동 · AI 구경 중에서 고르기   ·   배경: B 바꾸기\n' + (md === 'boss' ? '오른쪽에서 오는 흑기사 대왕을 막아라 · 왕이 쓰러지면 게임 오버 · 버틴 시간과 대미지 기록' : '오른쪽에서 몰려오는 적을 막아라 · 왕이 쓰러지면 게임 오버 · 최고 웨이브 기록')
       : '모드: W S 또는 ↑ ↓   ·   캐릭터: 1P A D / 2P ← →   ·   배경: B 바꾸기 · E 편집 · 건설 C · 폐허 V   ·   화면을 먼저 한 번 클릭하세요\n성을 부수고 상대 왕을 쓰러뜨리면 승리 · 3판 2선승 · 패드 지원 · M 소리 끄기');
   }
@@ -2588,14 +2596,16 @@ class BattleScene extends Phaser.Scene {
 }
 
 // ---------------------------------------------------------------- boot
+/*@@NET@@*/
 var game = new Phaser.Game({
   type: Phaser.AUTO, parent: 'wrap', width: W, height: H, backgroundColor: '#fdfdfb',
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   physics: { default: 'matter', matter: { gravity: { y: GY }, autoUpdate: false, enableSleeping: true, positionIterations: 10, velocityIterations: 8, constraintIterations: 4, debug: false } },
   input: { keyboard: false, gamepad: false },
   render: { antialias: true },
-  scene: [TitleScene, BattleScene]
+  scene: [TitleScene, BattleScene, NetViewScene]
 });
+game.events.on('postrender', function () { netHostSend(); });
 window.__sfGame = game;
 window.__menu = menuState;
 window.__sfDbg = { fireCannon: fireCannon, mountSiege: mountSiege, startMove: startMove, requested: requested };

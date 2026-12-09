@@ -2,6 +2,7 @@ import pathlib
 root = pathlib.Path(__file__).parent
 phaser = (root / 'node_modules/phaser/dist/phaser.min.js').read_text(encoding='utf-8')
 fabricjs = (root / 'node_modules/fabric/dist/fabric.min.js').read_text(encoding='utf-8')
+peerjs = (root / 'node_modules/peerjs/dist/peerjs.min.js').read_text(encoding='utf-8').replace('//# sourceMappingURL=peerjs.min.js.map', '')
 voice = (root / 'src/voice.html').read_text(encoding='utf-8').strip()
 game = (root / 'src/game.js').read_text(encoding='utf-8')
 chars2 = (root / 'src/chars2.js').read_text(encoding='utf-8')
@@ -10,8 +11,10 @@ chars2 = chars2.replace('/* @@POSES@@ */', 'Object.assign(PO, {\n' + poses + '\n
 assert '/*@@CHARS2@@*/' in game
 game = game.replace('/*@@CHARS2@@*/', chars2)
 game = game.replace('/*@@DEFENSE@@*/', (root / 'src/defense.js').read_text(encoding='utf-8'))
+assert '/*@@NET@@*/' in game
+game = game.replace('/*@@NET@@*/', (root / 'src/net.js').read_text(encoding='utf-8'))
 editor = (root / 'src/editor.js').read_text(encoding='utf-8')
-for t in (phaser, fabricjs, game, editor):
+for t in (phaser, fabricjs, peerjs, game, editor):
     assert '</script' not in t
 
 CSS = r'''
@@ -145,9 +148,10 @@ html = f'''<!DOCTYPE html>
 <body>
 <div id="wrap"></div>
 {EDITOR_HTML}
-<!-- Phaser 3.80.1 (MIT), Fabric.js 5.3.0 (MIT) 내장: 인터넷 없이도 실행 -->
+<!-- Phaser 3.80.1 (MIT), Fabric.js 5.3.0 (MIT), PeerJS 1.5.4 (MIT) 내장 -->
 <script>{phaser}</script>
 <script>{fabricjs}</script>
+<script>{peerjs}</script>
 {voice}
 <script>
 {game}
