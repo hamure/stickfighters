@@ -2006,7 +2006,8 @@ var PATCHES = [
   ['새 캐릭터 3차 (13명)', ['레플리카 · 어쌔신', '파이로·스토너·아이스 원래 특수기 3개 + 필살기 복원']],
   ['대포 이동 · 기본 맵 수정', ['대포에 탄 채로 ←→ 굴려서 옮기기, 특수 키로 내리기', '경기 끝 승리 음성 삭제', '배경 편집에서 기본 맵도 직접 수정 (처음 상태로 되돌리기)']],
   ['업데이트 노트', ['처음 화면 왼쪽 위에 패치 기록 (최신이 위, 마우스 휠로 넘기기)']],
-  ['보스전 · 웨이브', ['보스전: 쓰러뜨릴 수 없는 흑기사 대왕을 막기 (30초마다 분노) · 버틴 시간·대미지 기록', '웨이브: 단검병·검병·철퇴 방패병, 10웨이브마다 대검 기사 · 최고 웨이브 기록', '맞은 횟수로 쓰러지는 적 (방패는 2번 맞으면 부러짐)', '혼자 · AI와 협동 · 2인 협동 · AI 관전 (C 키)', '왕이 쓰러지면 게임 오버 · R 다시 하기']]
+  ['보스전 · 웨이브', ['보스전: 쓰러뜨릴 수 없는 흑기사 대왕을 막기 (30초마다 분노) · 버틴 시간·대미지 기록', '웨이브: 단검병·검병·철퇴 방패병, 10웨이브마다 대검 기사 · 최고 웨이브 기록', '맞은 횟수로 쓰러지는 적 (방패는 2번 맞으면 부러짐)', '혼자 · AI와 협동 · 2인 협동 · AI 관전 (C 키)', '왕이 쓰러지면 게임 오버 · R 다시 하기']],
+  ['인원 고르기 창', ['보스전·웨이브를 시작하면 혼자 하기 · AI와 함께 · 2인 협동 · AI 구경 중에서 고르기 (↑↓ · 숫자 1~4 · 클릭)']]
 ];
 function patchText() {
   var out = [];
@@ -2019,7 +2020,7 @@ function patchText() {
 }
 function charInfo(c) { return '무기: ' + c.wName + ' · 필살: ' + c.spName + (c.sName ? '\n특수: ' + c.sName.join(' · ') : ''); }
 function saveOpts() { try { localStorage.setItem('sfcb_opts', JSON.stringify({ build: menuState.build, ruins: menuState.ruins, party: menuState.party })); } catch (e) {} }
-var MODE_Y0 = 462, MODE_DY = 50;
+var MODE_Y0 = 462, MODE_DY = 50, PICK_Y0 = 450, PICK_DY = 112;
 class TitleScene extends Phaser.Scene {
   constructor() { super('Title'); }
   create(data) {
@@ -2043,6 +2044,13 @@ class TitleScene extends Phaser.Scene {
     this.start = new OText(this, W / 2, 884, 44, '#ffe23c', '#000000');
     this.help = this.add.text(W / 2, 960, '', { fontFamily: FONT, fontSize: '26px', fontStyle: '700', color: '#ffffff', align: 'center', lineSpacing: 10 }).setOrigin(0.5, 0);
     this.help.setAlpha(0.9);
+    // 보스전·웨이브 시작 전 인원 고르기 창
+    this.pick = null;
+    this.pkG = this.add.graphics().setDepth(30);
+    this.pkTitle = new OText(this, W / 2, 330, 56, '#ffe23c', '#000000').setDepth(31);
+    this.pkRows = PARTIES.map(function (q, i) { return new OText(self, W / 2, PICK_Y0 + i * PICK_DY, 46, '#ffffff', '#000000').setDepth(31); });
+    this.pkSubs = PARTIES.map(function (q, i) { return self.add.text(W / 2, PICK_Y0 + i * PICK_DY + 38, '', { fontFamily: FONT, fontSize: '24px', fontStyle: '700', color: '#cfcfcf', align: 'center' }).setOrigin(0.5, 0.5).setDepth(31); });
+    this.pkHint = this.add.text(W / 2, PICK_Y0 + 4 * PICK_DY + 10, '', { fontFamily: FONT, fontSize: '26px', fontStyle: '700', color: '#ffffff', align: 'center' }).setOrigin(0.5, 0.5).setDepth(31);
     // 업데이트 노트 (왼쪽 위 작은 상자 · 휠로 넘기기)
     var PN = this.pn = { x: 16, y: 16, w: 392, h: 214, scroll: 0 };
     this.pnG = this.add.graphics().setDepth(5);
@@ -2094,10 +2102,11 @@ class TitleScene extends Phaser.Scene {
     this.t++;
     if (this.pendingEd) { var pe = this.pendingEd; this.pendingEd = null; this.openEditor(pe); return; }
     pollHuman();
+    if (this.pick) { this.pickTick(); return; }
     if (sysPressed('KeyB')) this.cycleLayout(1);
     if (sysPressed('KeyE')) { sysClear(); this.openEditor(null); return; }
     var ms = menuState, mv = 0, dmode = isDefMode(MODES[ms.mode][0]);
-    if (sysPressed('KeyC')) { if (dmode) ms.party = (ms.party + 1) % PARTIES.length; else ms.build = !ms.build; saveOpts(); sfx('tick', 0); }
+    if (sysPressed('KeyC') && !dmode) { ms.build = !ms.build; saveOpts(); sfx('tick', 0); }
     if (sysPressed('KeyV') && !dmode) { ms.ruins = !ms.ruins; saveOpts(); sfx('tick', 0); }
     if (INP[0].pup || INP[1].pup) mv = -1; if (INP[0].pdown || INP[1].pdown) mv = 1;
     if (mv) { ms.mode = (ms.mode + mv + MODES.length) % MODES.length; sfx('tick', 0); }
@@ -2109,7 +2118,7 @@ class TitleScene extends Phaser.Scene {
       var c = this.click;
       MODES.forEach(function (m, i) { if (Math.abs(c.x - W / 2) < 200 && Math.abs(c.y - (MODE_Y0 + i * MODE_DY)) < 22) { ms.mode = i; sfx('tick', 0); } });
       if (Math.abs(c.x - W / 2) < 260 && Math.abs(c.y - 884) < 34) go = true;
-      if (Math.abs(c.y - 812) < 20 && Math.abs(c.x - W / 2) < 290) { if (isDefMode(MODES[ms.mode][0])) ms.party = (ms.party + 1) % PARTIES.length; else if (c.x < W / 2) ms.build = !ms.build; else ms.ruins = !ms.ruins; saveOpts(); sfx('tick', 0); }
+      if (Math.abs(c.y - 812) < 20 && Math.abs(c.x - W / 2) < 290 && !isDefMode(MODES[ms.mode][0])) { if (c.x < W / 2) ms.build = !ms.build; else ms.ruins = !ms.ruins; saveOpts(); sfx('tick', 0); }
       if (Math.abs(c.x - W / 2) < 300 && Math.abs(c.y - 728) < 22) this.cycleLayout(c.x < W / 2 ? -1 : 1);
       if (Math.abs(c.x - W / 2) < 230 && Math.abs(c.y - 770) < 22) { this.click = null; sysClear(); this.openEditor(null); return; }
       if (c.x < 760 && c.y > 300 && c.y < 900) { ms.p1 = cyc(ms.p1, ms.p2, 1); sfx('tick', 0); }
@@ -2117,7 +2126,54 @@ class TitleScene extends Phaser.Scene {
       this.click = null;
     }
     sysClear();
-    if (go) this.startBattle(getSel(), false);
+    if (go) {
+      if (isDefMode(MODES[ms.mode][0])) { this.pick = { sel: ms.party, t: 0 }; initAudio(); sfx('select', 0); }
+      else this.startBattle(getSel(), false);
+    }
+  }
+  pickTick() {
+    var pk = this.pick, ms = menuState, n = PARTIES.length;
+    pk.t++;
+    if (INP[0].pup || INP[1].pup) { pk.sel = (pk.sel + n - 1) % n; sfx('tick', 0); }
+    if (INP[0].pdown || INP[1].pdown) { pk.sel = (pk.sel + 1) % n; sfx('tick', 0); }
+    for (var k = 0; k < n; k++) if (sysPressed('Digit' + (k + 1))) { pk.sel = k; pk.go = true; }
+    var go = pk.go || (pk.t > 6 && (sysPressed('Enter') || sysPressed('Space') || sysPressed('PadStart') || INP[0].pl));
+    var back = sysPressed('Escape') || sysPressed('Backspace') || INP[0].ph;
+    if (this.click) {
+      var c = this.click; this.click = null;
+      var hit = -1;
+      for (var i = 0; i < n; i++) if (Math.abs(c.x - W / 2) < 380 && Math.abs(c.y - (PICK_Y0 + i * PICK_DY + 16)) < 48) hit = i;
+      if (hit >= 0) { if (hit === pk.sel) go = true; else { pk.sel = hit; sfx('tick', 0); } }
+      else if (Math.abs(c.x - W / 2) > 470 || c.y < 260 || c.y > 960) back = true;
+    }
+    sysClear();
+    if (back) { this.pick = null; sfx('tick', 0); return; }
+    if (go) { ms.party = pk.sel; saveOpts(); this.pick = null; this.startBattle(getSel(), false); }
+  }
+  drawPick(c1, c2, md) {
+    var pk = this.pick, on = !!pk, pg = this.pkG, self = this;
+    pg.clear();
+    this.pkTitle.setVisible(on); this.pkHint.setVisible(on);
+    this.pkRows.forEach(function (o) { o.setVisible(on); }); this.pkSubs.forEach(function (o) { o.setVisible(on); });
+    if (!on) return;
+    pg.fillStyle(0x000000, 0.62); pg.fillRect(0, 0, W, H);
+    pg.fillStyle(0x0f0f14, 0.96); pg.fillRoundedRect(W / 2 - 460, 270, 920, 690, 22);
+    pg.lineStyle(5, 0xffe23c, 1); pg.strokeRoundedRect(W / 2 - 460, 270, 920, 690, 22);
+    this.pkTitle.set((md === 'boss' ? '보스전' : '웨이브') + ' — 누구와 할까요?');
+    var desc = [
+      '1P ' + c1.name + ' 혼자서 막기',
+      '1P ' + c1.name + '  +  AI ' + c2.name + ' (컴퓨터 동료)',
+      '1P ' + c1.name + '  +  2P ' + c2.name + ' (한 키보드로 둘이)',
+      'AI ' + c1.name + '  +  AI ' + c2.name + ' 싸우는 걸 구경'
+    ];
+    var names = ['혼자 하기', 'AI와 함께', '2인 협동', 'AI 구경'];
+    this.pkRows.forEach(function (o, i) {
+      var sel = i === pk.sel, y = PICK_Y0 + i * PICK_DY;
+      if (sel) { pg.fillStyle(0xffe23c, 0.16); pg.fillRoundedRect(W / 2 - 400, y - 36, 800, 96, 14); pg.lineStyle(3, 0xffe23c, 1); pg.strokeRoundedRect(W / 2 - 400, y - 36, 800, 96, 14); }
+      o.set((sel ? '▶ ' : '') + (i + 1) + '. ' + names[i] + (sel ? ' ◀' : '')).setFill(sel ? '#ffe23c' : '#dddddd').setScale(sel ? 1.04 : 0.92);
+      self.pkSubs[i].setText(desc[i]).setColor(sel ? '#ffffff' : '#9a9a9a');
+    });
+    this.pkHint.setText('↑ ↓ 고르기   ·   Enter / F / 클릭: 시작   ·   숫자 1~4 바로 시작   ·   Esc / G: 뒤로\n동료 캐릭터는 처음 화면에서 ← → 로 고를 수 있어요');
   }
   draw() {
     var g = this.g, t = this.t, ms = menuState, c1 = CH[CH_KEYS[ms.p1]], c2 = CH[CH_KEYS[ms.p2]];
@@ -2133,7 +2189,7 @@ class TitleScene extends Phaser.Scene {
     g.fillStyle(0x000000, 0.18);
     [[120, 640, 90, 90], [210, 680, 140, 50], [1570, 640, 90, 90], [1430, 680, 140, 50]].forEach(function (r) { g.fillRect(r[0], r[1], r[2], r[3]); });
     drawFigureAt(g, c1.win, 430, 700, 1.25, c1.color, 1, c1.wpn, true, c1);
-    var md = MODES[ms.mode][0], dm = isDefMode(md), pty = PARTIES[ms.party][0], soloD = dm && pty === 'solo';
+    var md = MODES[ms.mode][0], dm = isDefMode(md), pty = PARTIES[ms.party][0], soloD = false;
     if (soloD) { var en = CH[md === 'boss' ? 'e_titan' : 'e_mace']; drawFigureAt(g, 'IDLE', 1490, 700, md === 'boss' ? 1.6 : 1.4, '#17171c', -1, null, true, en); }
     else drawFigureAt(g, c2.win, 1490, 700, 1.25, c2.color, -1, c2.wpn, true, c2);
     // 모드 상자
@@ -2146,11 +2202,11 @@ class TitleScene extends Phaser.Scene {
     var self = this;
     this.title.set('스틱파이터즈');
     this.sub.set('캐슬 브레이크 · 물리 프로토타입');
-    this.vs.set(dm && !soloD ? 'TEAM' : 'VS').setRotation(-0.08);
+    this.vs.set(dm ? (md === 'boss' ? 'BOSS' : 'WAVE') : 'VS').setRotation(-0.08);
     this.n1.set(c1.name); this.n2.set(soloD ? (md === 'boss' ? '흑기사 대왕' : '검은 군단') : c2.name);
     var m = md;
-    this.t1.set(dm && pty === 'watch' ? 'AI' : '1P');
-    this.t2.set(dm ? (pty === 'solo' ? '적' : pty === 'ai' ? 'AI 동료' : pty === '2p' ? '2P' : 'AI') : m === '2p' ? '2P' : 'AI');
+    this.t1.set('1P');
+    this.t2.set(dm ? '동료' : m === '2p' ? '2P' : 'AI');
     this.i1.setText(charInfo(c1) + '\n◀ A   D ▶  (' + (ms.p1 + 1) + '/' + CH_KEYS.length + ')');
     if (soloD) this.i2.setText(md === 'boss' ? '쓰러뜨릴 수 없는 거대한 흑기사\n30초마다 분노해서 빨라지고 세짐\n오래 버티고 대미지를 많이 넣자' : '단검병 50% (2대) · 검병 35% (3대)\n철퇴 방패병 15% (방패 2대 + 3대)\n10웨이브마다 대검 기사 (10대)');
     else this.i2.setText(charInfo(c2) + '\n◀ ←   → ▶  (' + (ms.p2 + 1) + '/' + CH_KEYS.length + ')');
@@ -2162,10 +2218,11 @@ class TitleScene extends Phaser.Scene {
     this.edT.set('[E] 배경 편집 · 새로 만들기');
     if (dm) {
       var rec = loadRecords();
-      this.optT.set('[C] 인원: ' + PARTIES[ms.party][1] + '     최고: ' + (md === 'boss' ? fmtTime(rec.bossTime) + ' · ' + fmtNum(rec.bossDmg) : rec.wave + '웨이브'));
+      this.optT.set('최고 기록: ' + (md === 'boss' ? '버틴 시간 ' + fmtTime(rec.bossTime) + ' · 대미지 ' + fmtNum(rec.bossDmg) : rec.wave + '웨이브'));
     } else this.optT.set('[C] 건설 단계: ' + (menuState.build ? '켬' : '끔') + '     [V] 폐허 이어하기: ' + (menuState.ruins ? '켬' : '끔'));
     this.start.set('Enter / F / 클릭: 시작').setAlpha(0.55 + 0.45 * Math.sin(t / 10));
-    this.help.setText(dm ? '모드: W S 또는 ↑ ↓   ·   캐릭터: 1P A D / 동료 ← →   ·   C 인원 (혼자 · AI와 협동 · 2인 협동 · AI 관전)   ·   배경: B 바꾸기\n' + (md === 'boss' ? '오른쪽에서 오는 흑기사 대왕을 막아라 · 왕이 쓰러지면 게임 오버 · 버틴 시간과 대미지 기록' : '오른쪽에서 몰려오는 적을 막아라 · 왕이 쓰러지면 게임 오버 · 최고 웨이브 기록')
+    this.drawPick(c1, c2, md);
+    this.help.setText(dm ? '모드: W S 또는 ↑ ↓   ·   캐릭터: 1P A D / 동료 ← →   ·   시작하면 혼자 · AI와 함께 · 2인 협동 · AI 구경 중에서 고르기   ·   배경: B 바꾸기\n' + (md === 'boss' ? '오른쪽에서 오는 흑기사 대왕을 막아라 · 왕이 쓰러지면 게임 오버 · 버틴 시간과 대미지 기록' : '오른쪽에서 몰려오는 적을 막아라 · 왕이 쓰러지면 게임 오버 · 최고 웨이브 기록')
       : '모드: W S 또는 ↑ ↓   ·   캐릭터: 1P A D / 2P ← →   ·   배경: B 바꾸기 · E 편집 · 건설 C · 폐허 V   ·   화면을 먼저 한 번 클릭하세요\n성을 부수고 상대 왕을 쓰러뜨리면 승리 · 3판 2선승 · 패드 지원 · M 소리 끄기');
   }
 }
