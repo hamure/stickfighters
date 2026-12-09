@@ -4,6 +4,8 @@
 
 **바로 하기: https://hamure.github.io/stickfighters/**
 
+**공성전 물리 게임 「캐슬 브레이크」: https://hamure.github.io/stickfighters/castle/** (자세한 내용은 `castle/README.md`)
+
 - 캐릭터 13명 · 1인(AI) · 2인 · 웨이브 · 보스전 · 탈것 대전/레이스 · 미션 · 업적 · 특별규칙(규칙 룰렛 · 스테이지 사건)
 - 🌐 **네트워크 대전** · 캐릭터 편집기 · 배경 편집기 · 키보드/패드(닌텐도 프로컨) 설정
 
