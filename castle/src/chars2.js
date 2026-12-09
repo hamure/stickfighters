@@ -103,7 +103,8 @@ CH_KEYS.push('volt', 'mecha', 'hayate', 'bomber');
 var SKEYS = ['s', 'us', 'ds'];
 
 // ---------------------------------------------------------------- 공통 도우미
-function foeFighter(team) { var o = S.fighters[1 - team]; return o && !o.dead ? o : null; }
+function foeFighter(team, x) { if (S.def) return defFoeFighter(team, x); var o = S.fighters[1 - team]; return o && !o.dead ? o : null; }
+function foeKing(team) { if (S.def) return defFoeKing(team); return S.kings[1 - team]; }
 function actorCenter(a) {
   if (a.rag) { var p = a.rag.segs[0].position, q = a.rag.segs[1] ? a.rag.segs[1].position : p; return { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 }; }
   return { x: a.x, y: a.y - a.bh * 0.55 };
@@ -135,13 +136,18 @@ function hitBlock(b, dmg, x, y, col) {
 // 투사체·기술이 사람(전사·왕)을 맞힘. p: {dmg, kb, launch, hs, stop, word, sfx, big, freeze, unblock}
 function projHit(a, dir, p, hx, hy) {
   if (a.dead || a.invul > 0) return false;
+  if (a.isEnemy) {
+    if (a.hitCd > 0) return false;
+    if (a.shield > 0) { enemyShieldHit(a, dir, hx, hy); return 'block'; }
+  }
   if (!a.isKing && guarding(a) && !p.unblock && a.facing === -dir) {
     damageActor(a, p.dmg * 0.15); a.vx = dir * (p.kb || 3) * 0.5; hitstop(2); fxBlock(hx, hy); sfx('block'); return 'block';
   }
   var toRag = !!(p.launch || p.knock) || a.state === 'rag';
   if (a.isKing && !p.launch && !p.knock) toRag = false;
+  if (a.noRag) toRag = false;
   damageActor(a, p.dmg, { ragdoll: toRag, vx: dir * (p.kb || 4) * 1.3, vy: p.launch || -5 });
-  if (!toRag && !a.dead && !a.isKing && a.state !== 'rag' && a.state !== 'frozen') {
+  if (!toRag && !a.dead && !a.isKing && a.state !== 'rag' && a.state !== 'frozen' && !a.armor) {
     if (a.cannon || a.siege) leaveCannon(a);
     a.state = 'hit'; a.sf = 0; a.stun = p.hs || 14; a.vx = dir * (p.kb || 3); a.move = null; a.mkey = null;
   }
@@ -151,9 +157,9 @@ function projHit(a, dir, p, hx, hy) {
   return 'hit';
 }
 function aimAt(team, x, maxD) {
-  var o = foeFighter(team);
+  var o = foeFighter(team, x);
   if (o && Math.abs(o.x - x) < maxD) return actorCenter(o);
-  return actorCenter(S.kings[1 - team]);
+  return actorCenter(foeKing(team));
 }
 // 땅(또는 블록 위) 높이
 function floorY(x, fromY) {
@@ -188,7 +194,7 @@ Object.assign(SPAWN, {
     sfx('zap');
   },
   storm: function (f) {
-    var k = S.kings[1 - f.team], o = foeFighter(f.team);
+    var k = foeKing(f.team), o = foeFighter(f.team, f.x);
     E2({ type: 'storm', team: f.team, t: 0, n: 0, kx: k.x, ox: o ? o.x : k.x, dir: f.facing });
     mkWord('천둥 폭풍!', f.x, f.y - 260, true); shake(6); sfx('boom', 0);
   },
@@ -207,7 +213,7 @@ Object.assign(SPAWN, {
   },
   orbital: function (f) {
     var tg = aimAt(f.team, f.x, 700);
-    E2({ type: 'orbital', team: f.team, x: tg.x, tx: S.kings[1 - f.team].x, t: 0 });
+    E2({ type: 'orbital', team: f.team, x: tg.x, tx: foeKing(f.team).x, t: 0 });
     mkWord('궤도 포격!', f.x, f.y - 260, true); tone('sine', 900, 1500, 0.6, 0.1);
   },
   // ── 하야테
@@ -232,7 +238,7 @@ Object.assign(SPAWN, {
   },
   bChain: function (f) { E2({ type: 'bchain', team: f.team, x0: f.x, y: f.y, dir: f.facing, t: 0, n: 0 }); sfx('crunch'); },
   bNuke: function (f) {
-    var k = S.kings[1 - f.team];
+    var k = foeKing(f.team);
     E2({ type: 'nuke', team: f.team, x: k.x, t: 0, fall: 300, y: -200 });
     mkWord('핵폭탄!', f.x, f.y - 260, true); sfx('boom_s', 0);
   }
@@ -372,7 +378,7 @@ var UPD2 = {
     return e.n < 6;
   },
   nuke: function (e, dt) {
-    var k = S.kings[1 - e.team];
+    var k = foeKing(e.team);
     if (e.t < e.fall) { e.x = lerp(e.x, k.rag ? k.rag.segs[0].position.x : k.x, Math.min(1, 0.02 * dt)); if (Math.floor(e.t) % 60 === 0 && !e['s' + Math.floor(e.t)]) { e['s' + Math.floor(e.t)] = 1; tone('square', 880, 660, 0.25, 0.07); } return true; }
     e.y += (14 + (e.t - e.fall) * 1.4) * dt;
     var gy = floorY(e.x, -100);
@@ -496,6 +502,7 @@ function clearEnts() {
 
 // ---------------------------------------------------------------- 생김새
 function drawLook(g, a, pts, k, alpha) {
+  if (a.isEnemy) { drawEnemyLook(g, a, pts, k, alpha); return; }
   var L = a.def.look; if (!L || a.isKing) return;
   drawLook2(g, a, pts, k, alpha);
   var hx = pts[4], hy = pts[5], f = a.facing, s = k;
@@ -554,7 +561,7 @@ function drawLook(g, a, pts, k, alpha) {
 
 // ---------------------------------------------------------------- AI: 특수기 고르기
 function aiSpecial(ai, f, o, oAlive) {
-  var out = ai.out, k = S.kings[1 - f.team], key = f.def.key;
+  var out = ai.out, k = foeKing(f.team), key = f.def.key;
   if (!f.def.sName || !f.grounded || (f.state !== 'idle' && f.state !== 'walk' && f.state !== 'guard') || ai.spCd > 0) return false;
   var dxo = oAlive ? o.x - f.x : 1e9, adxo = Math.abs(dxo), dyo = oAlive ? Math.abs(o.y - f.y) : 1e9;
   var dxk = k.x - f.x, front = function (dx) { return sgn(dx) === f.facing; };
@@ -697,7 +704,7 @@ CH_KEYS.push('nature', 'flare', 'gambler', 'water');
 
 // 상대 발밑(가까우면) 또는 앞쪽 지점
 function spotAt(f, maxD, ahead) {
-  var o = foeFighter(f.team);
+  var o = foeFighter(f.team, f.x);
   if (o && Math.abs(o.x - f.x) < maxD) return clamp(o.rag ? o.rag.segs[0].position.x : o.x, 30, W - 30);
   return clamp(f.x + f.facing * ahead, 30, W - 30);
 }
@@ -729,7 +736,7 @@ Object.assign(SPAWN, {
   vspike: function (f) { var x = spotAt(f, 760, 300); E2({ type: 'vspike', team: f.team, x: x, t: 0, warn: 18 }); },
   tree: function (f) { var x = spotAt(f, 600, 260); E2({ type: 'tree', team: f.team, x: x, t: 0, warn: 22 }); sfx('crunch'); },
   wrath: function (f) {
-    var k = S.kings[1 - f.team];
+    var k = foeKing(f.team);
     E2({ type: 'wrath', team: f.team, t: 0, n: 0, kx: k.x, dir: sgn(k.x - f.x) || 1 });
     mkWord('숲의 분노!', f.x, f.y - 260, true); shake(6);
   },
@@ -743,7 +750,7 @@ Object.assign(SPAWN, {
   },
   flRing: function (f) { E2({ type: 'flring', team: f.team, x: f.x, y: f.y - 70, t: 0, done: {} }); sfx('whoosh'); },
   flSuper: function (f) {
-    var o = foeFighter(f.team), k = S.kings[1 - f.team];
+    var o = foeFighter(f.team, f.x), k = foeKing(f.team);
     var tg = o && Math.abs(o.x - f.x) < 900 ? actorCenter(o) : actorCenter(k);
     E2({ type: 'flsuper', team: f.team, x: tg.x, y: tg.y, t: 0, n: 0, seed: Math.floor(rnd(1, 9999)) });
     mkWord('천공 44연참!', f.x, f.y - 260, true); shake(5);
@@ -773,7 +780,7 @@ Object.assign(SPAWN, {
   wGeyser: function (f) { var x = spotAt(f, 760, 300); E2({ type: 'geyser', team: f.team, x: x, t: 0, warn: 20 }); },
   wWave: function (f) { E2({ type: 'wwave', team: f.team, x: f.x + f.facing * 40, dir: f.facing, t: 0, life: 80, done: {} }); sfx('whoosh'); },
   wTsunami: function (f) {
-    var dir = sgn(S.kings[1 - f.team].x - f.x) || 1;
+    var dir = sgn(foeKing(f.team).x - f.x) || 1;
     E2({ type: 'tsunami', team: f.team, x: dir > 0 ? f.x - 120 : f.x + 120, dir: dir, t: 0, done: {} });
     mkWord('쓰나미!', f.x, f.y - 260, true); shake(8); sfx('boom', 0);
   }
@@ -878,7 +885,7 @@ Object.assign(UPD2, {
   gult: function (e, dt) {
     // 상대 왕을 향해 3발 — 줄 위의 블록을 모두 꿰뚫음
     if (e.t >= 20 + e.n * 26 && e.n < 3) {
-      var f = e.owner, k = S.kings[1 - e.team], o = foeFighter(e.team);
+      var f = e.owner, k = foeKing(e.team), o = foeFighter(e.team);
       var tg = e.n === 1 && o ? actorCenter(o) : actorCenter(k), sx = f.pts ? f.pts[8] : f.x, sy = f.pts ? f.pts[9] : f.y - 110;
       var dx = tg.x - sx, dy = tg.y - sy, L = Math.hypot(dx, dy) || 1, hitB = {};
       for (var s = 0; s < L + 60; s += 10) {
@@ -1212,12 +1219,12 @@ Object.assign(SPAWN, {
   fireball: function (f) { E2({ type: 'fireball', team: f.team, x: f.x + f.facing * 54, y: f.y - 108, vx: 7.5 * f.facing, r: 15, t: 0, life: 150, trail: [] }); sfx('fire'); },
   shards: function (f) { for (var i = 0; i < 2; i++) E2({ type: 'shard', team: f.team, x: f.x + f.facing * 46, y: f.y - 112 - i * 12, vx: 10 * f.facing, t: -i * 6, life: 110 }); sfx('shard'); },
   cspikes: function (f) { E2({ type: 'cspikes', team: f.team, x0: f.x, dir: f.facing, t: 0, n: 0, done: {} }); },
-  cloud: function (f) { var k = S.kings[1 - f.team]; E2({ type: 'cloud', team: f.team, x: k.x, t: 0, n: 0 }); mkWord('수정 폭우!', f.x, f.y - 260, true); },
+  cloud: function (f) { var k = foeKing(f.team); E2({ type: 'cloud', team: f.team, x: k.x, t: 0, n: 0 }); mkWord('수정 폭우!', f.x, f.y - 260, true); },
   javelin: function (f) { E2({ type: 'javelin', team: f.team, x: f.x + f.facing * 50, y: f.y - 120, vx: 11 * f.facing, vy: -2.4, t: 0, life: 140 }); sfx('whoosh'); },
   cage: function (f) { var x = spotAt(f, 800, 300); E2({ type: 'cage', team: f.team, x: x, t: 0, warn: 14 }); sfx('shield'); },
   vortex: function (f) { E2({ type: 'vortex', team: f.team, x: clamp(f.x + f.facing * 170, 40, W - 40), y: f.y - 80, t: 0, life: 110 }); sfx('freeze', 0); },
-  glacier: function (f) { var k = S.kings[1 - f.team]; E2({ type: 'glacier', team: f.team, x: k.x, y: -260, vy: 0, t: 0 }); mkWord('빙하 낙하!', f.x, f.y - 260, true); },
-  sigil: function (f) { var k = S.kings[1 - f.team]; E2({ type: 'sigil', team: f.team, x: k.x, y: k.y - 140, t: 0 }); mkWord('붉은 눈 문장!', f.x, f.y - 260, true); sfx('fire'); }
+  glacier: function (f) { var k = foeKing(f.team); E2({ type: 'glacier', team: f.team, x: k.x, y: -260, vy: 0, t: 0 }); mkWord('빙하 낙하!', f.x, f.y - 260, true); },
+  sigil: function (f) { var k = foeKing(f.team); E2({ type: 'sigil', team: f.team, x: k.x, y: k.y - 140, t: 0 }); mkWord('붉은 눈 문장!', f.x, f.y - 260, true); sfx('fire'); }
 });
 Object.assign(UPD2, {
   rclone: function (e, dt) {
@@ -1238,7 +1245,7 @@ Object.assign(UPD2, {
         return false;
       }
     } else if (e.mode === 'ally') {
-      var o = foeFighter(e.team), k = S.kings[1 - e.team];
+      var o = foeFighter(e.team), k = foeKing(e.team);
       var tx = o && Math.abs(o.x - e.x) < 700 ? o.x : k.x;
       e.dir = sgn(tx - e.x) || e.dir;
       var wall = blocksIn(e.x + e.dir * 34, G - 90, 22, e.team).length;
@@ -1361,7 +1368,7 @@ Object.assign(UPD2, {
     return e.t < e.life;
   },
   glacier: function (e, dt) {
-    if (e.t < 40) { var k = S.kings[1 - e.team]; e.x = lerp(e.x, k.rag ? k.rag.segs[0].position.x : k.x, 0.05); return true; }
+    if (e.t < 40) { var k = foeKing(e.team); e.x = lerp(e.x, k.rag ? k.rag.segs[0].position.x : k.x, 0.05); return true; }
     e.vy += 0.9 * dt; e.y += e.vy * dt;
     var gy = floorY(e.x, -200);
     if (e.y + 70 >= gy) {
@@ -1374,7 +1381,7 @@ Object.assign(UPD2, {
     return true;
   },
   sigil: function (e, dt) {
-    var k = S.kings[1 - e.team];
+    var k = foeKing(e.team);
     if (e.t < 60) { e.x = lerp(e.x, k.rag ? k.rag.segs[0].position.x : k.x, 0.05); return true; }
     if (!e.boom) {
       e.boom = true; var gy = floorY(e.x, -200);

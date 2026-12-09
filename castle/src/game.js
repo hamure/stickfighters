@@ -607,6 +607,7 @@ function toNeutral(a) { a.move = null; a.mkey = null; a.chainN = 0; a.state = a.
 var ragGroupSeq = -10;
 var RAG_SEGS = [[0, 2], [2, 6], [6, 8], [2, 10], [10, 12], [0, 14], [14, 16], [0, 18], [18, 20]];
 function ragdollify(a, vx, vy, physicsDid) {
+  if (a.noRag && !a.dead) return;
   if (a.rag) {
     if (!physicsDid) a.rag.parts.forEach(function (p) { var v = getV(p); Body.setVelocity(p, { x: v.x + vx * 0.7, y: v.y + vy * 0.7 }); });
     a.ragT = Math.min(a.ragT, 30);
@@ -699,6 +700,7 @@ function updateRag(a, dt) {
     if (!a.isKing && a.respawnT > 40) a.respawnT = 40;
   }
   if (a.dead) {
+    if (a.isEnemy) { a.respawnT -= dt; if (a.respawnT <= 0) a.gone = true; return; }
     if (!a.isKing) { a.respawnT -= dt; if (a.respawnT <= 0) respawn(a); }
     return;
   }
@@ -717,6 +719,7 @@ function respawn(a) {
 // ---------------------------------------------------------------- damage
 function damageActor(a, dmg, o) {
   o = o || {};
+  if (a.isEnemy) return enemyDamage(a, dmg, o);
   if (a.dead || S.phase === 'over') return false;
   if (a.invul > 0 && !o.force) return false;
   if (a.isKing && a.shieldT > 0) { if (dmg > 3 && S.frame - (a.shieldFx || 0) > 8) { a.shieldFx = S.frame; mkWord('보호막!', a.x, a.y - 230, false); sfx('clang', 0.05); } return false; }
@@ -732,9 +735,11 @@ function damageActor(a, dmg, o) {
 }
 function die(a, vx, vy, physicsDid) {
   if (a.dead) return;
+  if (a.isEnemy && a.hitsLeft === Infinity) return;   // 보스전 보스는 쓰러지지 않음
   a.dead = true; a.hp = 0;
   ragdollify(a, vx, vy - 3, physicsDid);
   if (a.isKing) kingDown(a);
+  else if (a.isEnemy) { enemyKilled(a); sfx('thud'); }
   else { a.respawnT = 200; sfx('thud'); }
 }
 function teamLabel(i) { if (!S) return ''; if (S.mode === 'watch') return 'AI(' + (i + 1) + ')'; if (S.mode === 'ai' && i === 1) return 'AI'; return (i + 1) + 'P'; }
@@ -750,6 +755,10 @@ function guarding(a) { return !a.isKing && a.state === 'guard' && a.grounded; }
 function meleeHitActor(att, def, mv, hx, hy) {
   if (def.dead || def.invul > 0) return 'none';
   var dir = att.facing;
+  if (def.isEnemy) {
+    if (def.hitCd > 0) return 'none';
+    if (def.shield > 0) { enemyShieldHit(def, dir, hx, hy); return 'block'; }
+  }
   if (guarding(def)) {
     def.hp = Math.max(1, def.hp - 1); def.vx = dir * mv.kb * 0.6;
     hitstop(3); fxBlock(hx, hy); sfx('block');
@@ -757,10 +766,11 @@ function meleeHitActor(att, def, mv, hx, hy) {
   }
   var finisher = mv.finisher && (def.comboTaken >= 2 || !def.grounded || def.state === 'frozen');
   var toRag = finisher || def.state === 'rag' || ((mv.launch || mv.knock) && !def.isKing);
+  if (def.noRag) toRag = false;
   def.comboTaken++;
   var rv = mv.rag || [6, -7];
   damageActor(def, mv.dmg, { ragdoll: toRag, vx: dir * rv[0], vy: rv[1] });
-  if (!toRag && !def.dead && !def.isKing && def.state !== 'rag') {
+  if (!toRag && !def.dead && !def.isKing && def.state !== 'rag' && !def.armor) {
     if (def.cannon || def.siege) leaveCannon(def);
     def.state = 'hit'; def.sf = 0; def.stun = mv.hs; def.vx = dir * mv.kb; def.move = null; def.mkey = null;
     if (def.frozen > 0) { def.frozen = 0; shatterIce(def.x, def.y - 60); }
@@ -1312,6 +1322,7 @@ function explode(x, y, R, o) {
 }
 
 /*@@CHARS2@@*/
+/*@@DEFENSE@@*/
 // ---------------------------------------------------------------- fighter update
 function requested(f, inp) {
   var air = !f.grounded;
@@ -1467,7 +1478,7 @@ function updateKing(k, dt) {
   if (k.state === 'rag') { updateRag(k, dt); return; }
   k.x = k.body.position.x; k.y = k.body.position.y + k.bh / 2;
   if (k.y > H + 200 || k.x < -100 || k.x > W + 100) { k.hp = 0; die(k, 0, 0); }
-  var o = S.fighters[1 - k.team];
+  var o = S.def ? defThreat() : S.fighters[1 - k.team];
   k.facing = o && o.x < k.x ? -1 : 1;
 }
 
@@ -1671,7 +1682,8 @@ function drawFigureAt(g, poseName, x, y, s, col, facing, wpn, outline, def) {
   for (var i = 0; i < 20; i += 2) pts.push(x + pose.p[i] * facing * s, y - pose.hy * s + pose.p[i + 1] * s);
   if (outline) drawStick(g, pts, '#ffffff', 17 * s, 28 * s + 5 * s);
   drawStick(g, pts, col, 9 * s, 28 * s);
-  if (def && def.look) drawLook(g, { def: def, facing: facing, state: 'win', id: 0 }, pts, s, 1);
+  if (def && def.look === 'enemy') drawEnemyLook(g, { isEnemy: true, def: def, facing: facing, shield: def.shield || 0, maxHits: Infinity, rag: null }, pts, s, 1);
+  else if (def && def.look) drawLook(g, { def: def, facing: facing, state: 'win', id: 0 }, pts, s, 1);
   if (wpn) drawWeapon(g, pts, wpn, s);
 }
 function drawBlock(g, b) {
@@ -1772,7 +1784,7 @@ function drawActor(g, a) {
     var crown = [{ x: hx - 11, y: hy + 4 }, { x: hx - 12, y: hy - 9 }, { x: hx - 5, y: hy - 3 }, { x: hx, y: hy - 13 }, { x: hx + 5, y: hy - 3 }, { x: hx + 12, y: hy - 9 }, { x: hx + 11, y: hy + 4 }];
     g.fillStyle(0xffd23c, alpha); g.fillPoints(crown, true); g.lineStyle(2, 0x111111, alpha); g.strokePoints(crown, true, true);
   }
-  if (!a.rag && !a.isKing) {
+  if (!a.rag && !a.isKing && !a.isEnemy) {
     var mx = pts[4], my = pts[5] - 28 * k - 14;
     g.fillStyle(C(S.teamColor[a.team]), alpha); g.fillTriangle(mx - 7, my - 8, mx + 7, my - 8, mx, my);
     var bw = 48, frac = a.hp / a.max;
@@ -1838,6 +1850,7 @@ function aiPlanCat(o, target) {
   return clamp(best + rnd(-0.6, 0.6), 12, 27);
 }
 function aiTick(ai, dt) {
+  if (S.def) return aiDefendTick(ai, dt);
   var f = ai.f, out = ai.out;
   BTN.forEach(function (b) { out[b] = false; });
   var o = S.fighters[1 - f.team], myK = S.kings[f.team], enK = S.kings[1 - f.team], c = S.cannons[f.team];
@@ -1977,9 +1990,9 @@ function aiFight(ai, o, dt) {
 // =====================================================================
 //  Title scene
 // =====================================================================
-var MODES = [['ai', '1인 vs AI'], ['2p', '2인 대전'], ['watch', 'AI 관전']];
-var menuState = { mode: 0, p1: 0, p2: 1, build: true, ruins: true };
-try { var mo = JSON.parse(localStorage.getItem('sfcb_opts') || 'null'); if (mo) { menuState.build = mo.build !== false; menuState.ruins = mo.ruins !== false; } } catch (e) {}
+var MODES = [['ai', '1인 vs AI'], ['2p', '2인 대전'], ['watch', 'AI 관전'], ['boss', '보스전'], ['wave', '웨이브']];
+var menuState = { mode: 0, p1: 0, p2: 1, build: true, ruins: true, party: 0 };
+try { var mo = JSON.parse(localStorage.getItem('sfcb_opts') || 'null'); if (mo) { menuState.build = mo.build !== false; menuState.ruins = mo.ruins !== false; menuState.party = mo.party || 0; } } catch (e) {}
 // ---------------------------------------------------------------- 업데이트 노트 (새 패치는 맨 아래에 추가 → 화면에서는 맨 위에 보임)
 var PATCHES = [
   ['물리 프로토타입', ['공성전: 상대 성을 부수고 왕 쓰러뜨리기 (3판 2선승)', '파이로·스토너·아이스, 1인 vs AI · 2인 대전 · AI 관전', 'KO되면 래그돌로 날아감, 대포 조작']],
@@ -1992,7 +2005,8 @@ var PATCHES = [
   ['새 캐릭터 2차', ['네이처 · 플레어 · 겜블러 · 워터']],
   ['새 캐릭터 3차 (13명)', ['레플리카 · 어쌔신', '파이로·스토너·아이스 원래 특수기 3개 + 필살기 복원']],
   ['대포 이동 · 기본 맵 수정', ['대포에 탄 채로 ←→ 굴려서 옮기기, 특수 키로 내리기', '경기 끝 승리 음성 삭제', '배경 편집에서 기본 맵도 직접 수정 (처음 상태로 되돌리기)']],
-  ['업데이트 노트', ['처음 화면 왼쪽 위에 패치 기록 (최신이 위, 마우스 휠로 넘기기)']]
+  ['업데이트 노트', ['처음 화면 왼쪽 위에 패치 기록 (최신이 위, 마우스 휠로 넘기기)']],
+  ['보스전 · 웨이브', ['보스전: 쓰러뜨릴 수 없는 흑기사 대왕을 막기 (30초마다 분노) · 버틴 시간·대미지 기록', '웨이브: 단검병·검병·철퇴 방패병, 10웨이브마다 대검 기사 · 최고 웨이브 기록', '맞은 횟수로 쓰러지는 적 (방패는 2번 맞으면 부러짐)', '혼자 · AI와 협동 · 2인 협동 · AI 관전 (C 키)', '왕이 쓰러지면 게임 오버 · R 다시 하기']]
 ];
 function patchText() {
   var out = [];
@@ -2004,7 +2018,8 @@ function patchText() {
   return out.join('\n');
 }
 function charInfo(c) { return '무기: ' + c.wName + ' · 필살: ' + c.spName + (c.sName ? '\n특수: ' + c.sName.join(' · ') : ''); }
-function saveOpts() { try { localStorage.setItem('sfcb_opts', JSON.stringify({ build: menuState.build, ruins: menuState.ruins })); } catch (e) {} }
+function saveOpts() { try { localStorage.setItem('sfcb_opts', JSON.stringify({ build: menuState.build, ruins: menuState.ruins, party: menuState.party })); } catch (e) {} }
+var MODE_Y0 = 462, MODE_DY = 50;
 class TitleScene extends Phaser.Scene {
   constructor() { super('Title'); }
   create(data) {
@@ -2021,11 +2036,11 @@ class TitleScene extends Phaser.Scene {
     this.i1 = this.add.text(430, 830, '', { fontFamily: FONT, fontSize: '28px', fontStyle: '700', color: '#ffffff', align: 'center' }).setOrigin(0.5, 0);
     this.i2 = this.add.text(1490, 830, '', { fontFamily: FONT, fontSize: '28px', fontStyle: '700', color: '#ffffff', align: 'center' }).setOrigin(0.5, 0);
     this.t1 = new OText(this, 430, 250, 40, '#ffffff', '#000000'); this.t2 = new OText(this, 1490, 250, 40, '#ffffff', '#000000');
-    this.modeT = MODES.map(function (m, i) { return new OText(self, W / 2, 480 + i * 74, 48, '#ffffff', '#000000'); });
-    this.layT = new OText(this, W / 2, 714, 34, '#ffffff', '#000000');
-    this.edT = new OText(this, W / 2, 760, 30, '#9ae6ff', '#000000');
-    this.optT = new OText(this, W / 2, 806, 28, '#ffffff', '#000000');
-    this.start = new OText(this, W / 2, 870, 46, '#ffe23c', '#000000');
+    this.modeT = MODES.map(function (m, i) { return new OText(self, W / 2, MODE_Y0 + i * MODE_DY, 40, '#ffffff', '#000000'); });
+    this.layT = new OText(this, W / 2, 728, 32, '#ffffff', '#000000');
+    this.edT = new OText(this, W / 2, 770, 28, '#9ae6ff', '#000000');
+    this.optT = new OText(this, W / 2, 812, 26, '#ffffff', '#000000');
+    this.start = new OText(this, W / 2, 884, 44, '#ffe23c', '#000000');
     this.help = this.add.text(W / 2, 960, '', { fontFamily: FONT, fontSize: '26px', fontStyle: '700', color: '#ffffff', align: 'center', lineSpacing: 10 }).setOrigin(0.5, 0);
     this.help.setAlpha(0.9);
     // 업데이트 노트 (왼쪽 위 작은 상자 · 휠로 넘기기)
@@ -2061,8 +2076,9 @@ class TitleScene extends Phaser.Scene {
   startBattle(layoutId, fromEditor) {
     var ms = menuState, self = this;
     initAudio(); sfx('select', 0); voice('vs');
-    var data = { mode: MODES[ms.mode][0], p1: CH_KEYS[ms.p1], p2: CH_KEYS[ms.p2], wins: [0, 0], round: 1, layout: layoutId, fromEditor: !!fromEditor,
-      opts: { build: !fromEditor && ms.build, ruins: !fromEditor && ms.ruins } };
+    var md = MODES[ms.mode][0], dm = isDefMode(md);
+    var data = { mode: md, p1: CH_KEYS[ms.p1], p2: CH_KEYS[ms.p2], wins: [0, 0], round: 1, layout: layoutId, fromEditor: !!fromEditor, party: PARTIES[ms.party][0],
+      opts: { build: !dm && !fromEditor && ms.build, ruins: !dm && !fromEditor && ms.ruins } };
     if (data.opts.build) {
       prepareRound('build', toFull(getLayout(layoutId)), data, this, function (L) {
         data.layoutData = L; data.builtRef = L; self.scene.resume(); self.scene.start('Battle', data);
@@ -2080,9 +2096,9 @@ class TitleScene extends Phaser.Scene {
     pollHuman();
     if (sysPressed('KeyB')) this.cycleLayout(1);
     if (sysPressed('KeyE')) { sysClear(); this.openEditor(null); return; }
-    if (sysPressed('KeyC')) { menuState.build = !menuState.build; saveOpts(); sfx('tick', 0); }
-    if (sysPressed('KeyV')) { menuState.ruins = !menuState.ruins; saveOpts(); sfx('tick', 0); }
-    var ms = menuState, mv = 0;
+    var ms = menuState, mv = 0, dmode = isDefMode(MODES[ms.mode][0]);
+    if (sysPressed('KeyC')) { if (dmode) ms.party = (ms.party + 1) % PARTIES.length; else ms.build = !ms.build; saveOpts(); sfx('tick', 0); }
+    if (sysPressed('KeyV') && !dmode) { ms.ruins = !ms.ruins; saveOpts(); sfx('tick', 0); }
     if (INP[0].pup || INP[1].pup) mv = -1; if (INP[0].pdown || INP[1].pdown) mv = 1;
     if (mv) { ms.mode = (ms.mode + mv + MODES.length) % MODES.length; sfx('tick', 0); }
     var NC = CH_KEYS.length; function cyc(cur, other, d) { var v = cur; for (var i = 0; i < NC; i++) { v = (v + d + NC) % NC; if (v !== other) return v; } return cur; }
@@ -2091,11 +2107,11 @@ class TitleScene extends Phaser.Scene {
     var go = sysPressed('Enter') || sysPressed('Space') || sysPressed('PadStart') || INP[0].pl;
     if (this.click) {
       var c = this.click;
-      MODES.forEach(function (m, i) { if (Math.abs(c.x - W / 2) < 200 && Math.abs(c.y - (480 + i * 74)) < 32) { ms.mode = i; sfx('tick', 0); } });
-      if (Math.abs(c.x - W / 2) < 260 && Math.abs(c.y - 870) < 36) go = true;
-      if (Math.abs(c.y - 806) < 20 && Math.abs(c.x - W / 2) < 290) { if (c.x < W / 2) menuState.build = !menuState.build; else menuState.ruins = !menuState.ruins; saveOpts(); sfx('tick', 0); }
-      if (Math.abs(c.x - W / 2) < 300 && Math.abs(c.y - 714) < 22) this.cycleLayout(c.x < W / 2 ? -1 : 1);
-      if (Math.abs(c.x - W / 2) < 230 && Math.abs(c.y - 760) < 22) { this.click = null; sysClear(); this.openEditor(null); return; }
+      MODES.forEach(function (m, i) { if (Math.abs(c.x - W / 2) < 200 && Math.abs(c.y - (MODE_Y0 + i * MODE_DY)) < 22) { ms.mode = i; sfx('tick', 0); } });
+      if (Math.abs(c.x - W / 2) < 260 && Math.abs(c.y - 884) < 34) go = true;
+      if (Math.abs(c.y - 812) < 20 && Math.abs(c.x - W / 2) < 290) { if (isDefMode(MODES[ms.mode][0])) ms.party = (ms.party + 1) % PARTIES.length; else if (c.x < W / 2) ms.build = !ms.build; else ms.ruins = !ms.ruins; saveOpts(); sfx('tick', 0); }
+      if (Math.abs(c.x - W / 2) < 300 && Math.abs(c.y - 728) < 22) this.cycleLayout(c.x < W / 2 ? -1 : 1);
+      if (Math.abs(c.x - W / 2) < 230 && Math.abs(c.y - 770) < 22) { this.click = null; sysClear(); this.openEditor(null); return; }
       if (c.x < 760 && c.y > 300 && c.y < 900) { ms.p1 = cyc(ms.p1, ms.p2, 1); sfx('tick', 0); }
       if (c.x > 1160 && c.y > 300 && c.y < 900) { ms.p2 = cyc(ms.p2, ms.p1, 1); sfx('tick', 0); }
       this.click = null;
@@ -2117,31 +2133,40 @@ class TitleScene extends Phaser.Scene {
     g.fillStyle(0x000000, 0.18);
     [[120, 640, 90, 90], [210, 680, 140, 50], [1570, 640, 90, 90], [1430, 680, 140, 50]].forEach(function (r) { g.fillRect(r[0], r[1], r[2], r[3]); });
     drawFigureAt(g, c1.win, 430, 700, 1.25, c1.color, 1, c1.wpn, true, c1);
-    drawFigureAt(g, c2.win, 1490, 700, 1.25, c2.color, -1, c2.wpn, true, c2);
+    var md = MODES[ms.mode][0], dm = isDefMode(md), pty = PARTIES[ms.party][0], soloD = dm && pty === 'solo';
+    if (soloD) { var en = CH[md === 'boss' ? 'e_titan' : 'e_mace']; drawFigureAt(g, 'IDLE', 1490, 700, md === 'boss' ? 1.6 : 1.4, '#17171c', -1, null, true, en); }
+    else drawFigureAt(g, c2.win, 1490, 700, 1.25, c2.color, -1, c2.wpn, true, c2);
     // 모드 상자
     var pn = this.pn, pg = this.pnG; pg.clear(); pg.fillStyle(0x0f0f14, 0.9); pg.fillRoundedRect(pn.x, pn.y, pn.w, pn.h, 10); pg.lineStyle(2, 0xffe23c, 0.8); pg.strokeRoundedRect(pn.x, pn.y, pn.w, pn.h, 10);
     var maxS = Math.max(1, this.pnBody.height - (pn.h - 44));
     if (this.pnBody.height > pn.h - 44) { pg.fillStyle(0xffffff, 0.3); pg.fillRect(pn.x + pn.w - 7, pn.y + 36 + (pn.h - 52) * (pn.scroll / maxS) * 0.8, 3, (pn.h - 52) * 0.2); }
-    g.fillStyle(0x0f0f14, 0.82); g.fillRoundedRect(W / 2 - 230, 430, 460, 240, 18);
-    g.lineStyle(4, 0xffe23c, 1); g.strokeRoundedRect(W / 2 - 230, 430, 460, 240, 18);
-    g.fillStyle(0x0f0f14, 0.82); g.fillRoundedRect(W / 2 - 300, 690, 600, 136, 16);
+    g.fillStyle(0x0f0f14, 0.82); g.fillRoundedRect(W / 2 - 230, 430, 460, 262, 18);
+    g.lineStyle(4, 0xffe23c, 1); g.strokeRoundedRect(W / 2 - 230, 430, 460, 262, 18);
+    g.fillStyle(0x0f0f14, 0.82); g.fillRoundedRect(W / 2 - 320, 702, 640, 132, 16);
     var self = this;
     this.title.set('스틱파이터즈');
     this.sub.set('캐슬 브레이크 · 물리 프로토타입');
-    this.vs.set('VS').setRotation(-0.08);
-    this.n1.set(c1.name); this.n2.set(c2.name);
-    this.t1.set('1P'); var m = MODES[ms.mode][0]; this.t2.set(m === '2p' ? '2P' : 'AI');
+    this.vs.set(dm && !soloD ? 'TEAM' : 'VS').setRotation(-0.08);
+    this.n1.set(c1.name); this.n2.set(soloD ? (md === 'boss' ? '흑기사 대왕' : '검은 군단') : c2.name);
+    var m = md;
+    this.t1.set(dm && pty === 'watch' ? 'AI' : '1P');
+    this.t2.set(dm ? (pty === 'solo' ? '적' : pty === 'ai' ? 'AI 동료' : pty === '2p' ? '2P' : 'AI') : m === '2p' ? '2P' : 'AI');
     this.i1.setText(charInfo(c1) + '\n◀ A   D ▶  (' + (ms.p1 + 1) + '/' + CH_KEYS.length + ')');
-    this.i2.setText(charInfo(c2) + '\n◀ ←   → ▶  (' + (ms.p2 + 1) + '/' + CH_KEYS.length + ')');
+    if (soloD) this.i2.setText(md === 'boss' ? '쓰러뜨릴 수 없는 거대한 흑기사\n30초마다 분노해서 빨라지고 세짐\n오래 버티고 대미지를 많이 넣자' : '단검병 50% (2대) · 검병 35% (3대)\n철퇴 방패병 15% (방패 2대 + 3대)\n10웨이브마다 대검 기사 (10대)');
+    else this.i2.setText(charInfo(c2) + '\n◀ ←   → ▶  (' + (ms.p2 + 1) + '/' + CH_KEYS.length + ')');
     this.modeT.forEach(function (o, i) {
       var sel = i === ms.mode;
       o.set((sel ? '▶ ' : '') + MODES[i][1] + (sel ? ' ◀' : '')).setFill(sel ? '#ffe23c' : '#bbbbbb').setScale(sel ? 1.05 : 0.9);
     });
     this.layT.set('◀  배경: ' + getLayout(getSel()).name + '  ▶');
     this.edT.set('[E] 배경 편집 · 새로 만들기');
-    this.optT.set('[C] 건설 단계: ' + (menuState.build ? '켬' : '끔') + '     [V] 폐허 이어하기: ' + (menuState.ruins ? '켬' : '끔'));
+    if (dm) {
+      var rec = loadRecords();
+      this.optT.set('[C] 인원: ' + PARTIES[ms.party][1] + '     최고: ' + (md === 'boss' ? fmtTime(rec.bossTime) + ' · ' + fmtNum(rec.bossDmg) : rec.wave + '웨이브'));
+    } else this.optT.set('[C] 건설 단계: ' + (menuState.build ? '켬' : '끔') + '     [V] 폐허 이어하기: ' + (menuState.ruins ? '켬' : '끔'));
     this.start.set('Enter / F / 클릭: 시작').setAlpha(0.55 + 0.45 * Math.sin(t / 10));
-    this.help.setText('모드: W S 또는 ↑ ↓   ·   캐릭터: 1P A D / 2P ← →   ·   배경: B 바꾸기 · E 편집 · 건설 C · 폐허 V   ·   화면을 먼저 한 번 클릭하세요\n성을 부수고 상대 왕을 쓰러뜨리면 승리 · 3판 2선승 · 패드 지원 · M 소리 끄기');
+    this.help.setText(dm ? '모드: W S 또는 ↑ ↓   ·   캐릭터: 1P A D / 동료 ← →   ·   C 인원 (혼자 · AI와 협동 · 2인 협동 · AI 관전)   ·   배경: B 바꾸기\n' + (md === 'boss' ? '오른쪽에서 오는 흑기사 대왕을 막아라 · 왕이 쓰러지면 게임 오버 · 버틴 시간과 대미지 기록' : '오른쪽에서 몰려오는 적을 막아라 · 왕이 쓰러지면 게임 오버 · 최고 웨이브 기록')
+      : '모드: W S 또는 ↑ ↓   ·   캐릭터: 1P A D / 2P ← →   ·   배경: B 바꾸기 · E 편집 · 건설 C · 폐허 V   ·   화면을 먼저 한 번 클릭하세요\n성을 부수고 상대 왕을 쓰러뜨리면 승리 · 3판 2선승 · 패드 지원 · M 소리 끄기');
   }
 }
 
@@ -2162,6 +2187,7 @@ class BattleScene extends Phaser.Scene {
     this.item = null; this.itemT = 480;   // 하늘에서 떨어지는 아이템 (첫 상자는 8초 뒤)
     this.teamColor = [CH[d.p1].color, CH[d.p2].color];
     if (d.p1 === d.p2) this.teamColor[1] = '#7a2ac8';
+    this.def = null; this.enemies = [];
     this.uiCam = this.cameras.add(0, 0, W, H);
     // 배경 (본판의 흰 종이 무대)
     var bg = this.add.graphics();
@@ -2180,6 +2206,7 @@ class BattleScene extends Phaser.Scene {
     var L0 = d.layoutData || toFull(getLayout(d.layout || 'default'));
     this.roundLayout = toFull(L0); this.builtRef = d.builtRef || this.roundLayout;
     var LX = expandLayout(L0);
+    if (isDefMode(d.mode)) defSetup(this, d, LX);
     this.layoutName = getLayout(d.layout || 'default').name;
     this.dirty = [];
     this.blocks = LX.blocks.map(function (b) { var q = makePart(b.x, b.y, Math.max(6, b.w - 0.5), Math.max(6, b.h - 0.3), b.mat, (b.a || 0) * DEG); if (b.hp !== undefined) q.gd.hp = clamp(b.hp, 1, q.gd.max); return q; });
@@ -2187,15 +2214,19 @@ class BattleScene extends Phaser.Scene {
     this.solids = allBodies().filter(function (b) { return b.gd && (b.gd.kind === 'ground' || b.gd.kind === 'block' || b.gd.kind === 'cluster'); });
     this.spawns = LX.spawns;
     var kx = [LX.kings[0].x, LX.kings[1].x];
-    this.cannons = [0, 1].map(function (t) { return makeCannon(t, LX.cannons[t], kx[1 - t] >= LX.cannons[t].x ? 1 : -1); });
+    var DEF = !!this.def;
+    this.cannons = (DEF ? [0] : [0, 1]).map(function (t) { return makeCannon(t, LX.cannons[t], kx[1 - t] >= LX.cannons[t].x ? 1 : -1); });
     this.siege = [];
     var self0 = this;
-    LX.catapults.forEach(function (q) { self0.siege.push(makeCatapult(q.team, q, kx[1 - q.team] >= q.x ? 1 : -1)); });
-    LX.rams.forEach(function (q) { self0.siege.push(makeRam(q.team, q, kx[1 - q.team] >= q.x ? 1 : -1)); });
-    this.kings = [0, 1].map(function (t) { return makeActorBody(newActor(t, true, t === 0 ? d.p1 : d.p2), LX.kings[t].x, LX.kings[t].y); });
-    this.fighters = [0, 1].map(function (t) { var f = makeActorBody(newActor(t, false, t === 0 ? d.p1 : d.p2), LX.spawns[t].x, LX.spawns[t].y); f.facing = kx[1 - t] >= f.x ? 1 : -1; return f; });
-    this.actors = this.kings.concat(this.fighters);
-    this.ctrl = [this.mode === 'watch' ? makeAI(this.fighters[0]) : null, this.mode === '2p' ? null : makeAI(this.fighters[1])];
+    LX.catapults.forEach(function (q) { if (!DEF || q.team === 0) self0.siege.push(makeCatapult(q.team, q, kx[1 - q.team] >= q.x ? 1 : -1)); });
+    LX.rams.forEach(function (q) { if (!DEF || q.team === 0) self0.siege.push(makeRam(q.team, q, kx[1 - q.team] >= q.x ? 1 : -1)); });
+    if (DEF) defMakeActors(this, d, LX);
+    else {
+      this.kings = [0, 1].map(function (t) { return makeActorBody(newActor(t, true, t === 0 ? d.p1 : d.p2), LX.kings[t].x, LX.kings[t].y); });
+      this.fighters = [0, 1].map(function (t) { var f = makeActorBody(newActor(t, false, t === 0 ? d.p1 : d.p2), LX.spawns[t].x, LX.spawns[t].y); f.facing = kx[1 - t] >= f.x ? 1 : -1; return f; });
+      this.actors = this.kings.concat(this.fighters);
+      this.ctrl = [this.mode === 'watch' ? makeAI(this.fighters[0]) : null, this.mode === '2p' ? null : makeAI(this.fighters[1])];
+    }
     this.actors.forEach(function (a) { a.pts = worldPts(a); });
     // HUD
     this.hud = this.add.graphics().setDepth(100);
@@ -2203,6 +2234,7 @@ class BattleScene extends Phaser.Scene {
     var self = this;
     function ht(x, y, size, col, ox) { var t = self.add.text(x, y, '', { fontFamily: FONT, fontSize: size + 'px', fontStyle: '900', color: col, stroke: '#000000', strokeThickness: Math.round(size / 5) }).setOrigin(ox, 0).setDepth(101); hudObjs.push(t); return t; }
     this.hName = [ht(40, 18, 40, CH[d.p1].hud, 0), ht(W - 40, 18, 40, CH[d.p2].hud, 1)];
+    if (this.def) this.hName[1].setY(20);
     this.hKing = [ht(96, 72, 24, '#ffe9a0', 0), ht(W - 96, 72, 24, '#ffe9a0', 1)];
     this.hStat = [ht(40, 150, 24, '#ffffff', 0), ht(W - 40, 150, 24, '#ffffff', 1)];
     this.hTimer = ht(W / 2, 32, 50, '#ffd23c', 0.5);
@@ -2238,6 +2270,7 @@ class BattleScene extends Phaser.Scene {
     if (this.phase === 'over') {
       this.phaseT++;
       if (this.phaseT > 60 && (sysPressed('Enter') || sysPressed('Space') || sysPressed('PadStart') || INP[0].pl)) { sysClear(); this.exitBattle(); return; }
+      if (this.def && this.phaseT > 30 && sysPressed('KeyR')) { sysClear(); this.scene.restart(this.data0); return; }
     }
     sysClear();
     updateWords();
@@ -2247,17 +2280,18 @@ class BattleScene extends Phaser.Scene {
     if (this.camBack > 0) { this.camBack--; if (this.camBack === 0) { this.cameras.main.pan(W / 2, H / 2, 300, 'Sine.easeInOut', true); this.cameras.main.zoomTo(1, 300, 'Sine.easeInOut', true); } }
     this.phaseFlow();
     // 입력
-    var inps = [EMPTY, EMPTY];
+    var inps = [EMPTY, EMPTY], nF = this.fighters.length;
     if (this.phase === 'fight') {
-      for (var i = 0; i < 2; i++) inps[i] = this.ctrl[i] ? aiTick(this.ctrl[i], dt) : INP[i];
-    } else { for (var j = 0; j < 2; j++) if (this.ctrl[j]) aiTick(this.ctrl[j], dt); }
+      for (var i = 0; i < nF; i++) inps[i] = this.ctrl[i] ? aiTick(this.ctrl[i], dt) : INP[i];
+    } else { for (var j = 0; j < nF; j++) if (this.ctrl[j]) aiTick(this.ctrl[j], dt); }
     // 지연 생성물
     for (var di = this.delayed.length - 1; di >= 0; di--) { var dd = this.delayed[di]; dd.t -= dt; if (dd.t <= 0) { this.delayed.splice(di, 1); dd.fn(); } }
     // 고체 목록 (땅 판정용)
     this.solids = allBodies().filter(function (b) { return b.gd && (b.gd.kind === 'ground' || b.gd.kind === 'block' || b.gd.kind === 'cluster' || b.gd.kind === 'cannon' || b.gd.kind === 'fighter' || b.gd.kind === 'king'); });
     // 전사·왕
-    for (var f = 0; f < 2; f++) { var fi = this.fighters[f]; if (this.phase === 'over' && this.winner === fi.team && fi.state !== 'rag' && fi.state !== 'win' && fi.grounded) { leaveCannon(fi); setState(fi, 'win'); } updateFighter(fi, inps[f], dt); }
+    for (var f = 0; f < nF; f++) { var fi = this.fighters[f]; if (this.phase === 'over' && this.winner === fi.team && fi.state !== 'rag' && fi.state !== 'win' && fi.grounded) { leaveCannon(fi); setState(fi, 'win'); } updateFighter(fi, inps[f], dt); }
     this.kings.forEach(function (k) { updateKing(k, dt); });
+    if (this.def) this.enemies.forEach(function (e) { if (e.hitCd > 0) e.hitCd -= dt; updateFighter(e, enemyTick(e, dt), dt); });
     // 물리 2단계
     rebuildClusters();
     for (var s = 0; s < 2; s++) { this.matter.world.step(STEP / 2 * dt); processImpacts(); rebuildClusters(); }
@@ -2323,6 +2357,7 @@ class BattleScene extends Phaser.Scene {
     updateFx(dt);
   }
   phaseFlow() {
+    if (this.def) { defPhase(this); return; }
     this.phaseT++;
     if (this.phase === 'intro') {
       if (this.phaseT === 2) {
@@ -2364,6 +2399,7 @@ class BattleScene extends Phaser.Scene {
     return deepc({ id: L.id, name: L.name, mirror: false, blocks: blocks, kings: L.kings, cannons: L.cannons, spawns: L.spawns, catapults: L.catapults, rams: L.rams });
   }
   endRound(winner, text) {
+    if (this.def) { defOver(this); return; }
     if (this.phase !== 'fight') return;
     this.phase = 'ko'; this.phaseT = 0; this.winner = winner;
     if (winner >= 0) this.wins[winner]++;
@@ -2385,6 +2421,7 @@ class BattleScene extends Phaser.Scene {
     this.cannons.forEach(function (c) { drawCannon(g, c, showAim && c.user && (!S.ctrl[c.team] || S.mode === 'watch')); });
     this.kings.forEach(function (k) { drawActor(g, k); });
     this.fighters.forEach(function (f) { drawActor(g, f); });
+    this.enemies.forEach(function (e) { drawActor(g, e); });
     drawEnts(g);
     this.balls.forEach(function (b) {
       var gd = b.gd, r = gd.r;
@@ -2407,6 +2444,8 @@ class BattleScene extends Phaser.Scene {
   }
   drawHUD() {
     var h = this.hud, self = this;
+    if (this.def) drawDefHUD(this);
+    else {
     h.clear();
     for (var i = 0; i < 2; i++) {
       var f = this.fighters[i], k = this.kings[i], flip = i === 1, x0 = flip ? W - 40 - 640 : 40, ch = CH[f.ch];
@@ -2442,27 +2481,31 @@ class BattleScene extends Phaser.Scene {
     var ts = Math.ceil(this.timer / 60);
     this.hTimer.setText(String(ts)).setColor(ts <= 15 && Math.floor(this.frame / 15) % 2 ? '#ff5a3a' : '#ffd23c');
     this.hRound.setText('ROUND ' + this.round + '  ·  ' + this.layoutName);
+    }
     // 대포 탑승 안내
     var onCan = this.fighters.filter(function (f, i2) { return f.cannon && !self.ctrl[i2]; });
     var onSg = this.fighters.filter(function (f, i2) { return f.siege && !self.ctrl[i2]; });
     if (onSg.length) {
-      var ps = onSg[0].team === 0 ? BIND[0] : BIND[1];
+      var ps = BIND[this.fighters.indexOf(onSg[0]) === 1 ? 1 : 0];
       this.hCan.setText(onSg[0].siege.type === 'catapult'
         ? '투석기:  ' + keyLabel(ps.h) + ' 꾹 눌러 힘 모으기 → 떼면 발사   ·   ' + keyLabel(ps.left) + ' ' + keyLabel(ps.right) + ' 내리기'
         : '공성 망치:  적 쪽으로 밀기 · 반대로 당기기 · 세게 밀수록 세게 들이받음   ·   ' + keyLabel(ps.down) + ' 내리기');
     } else if (onCan.length) {
-      var p = onCan[0].team === 0 ? BIND[0] : BIND[1];
+      var p = BIND[this.fighters.indexOf(onCan[0]) === 1 ? 1 : 0];
       this.hCan.setText('대포 각도 ' + Math.round(onCan[0].cannon.ang) + '°   ·   ' + keyLabel(p.up) + ' ' + keyLabel(p.down) + ' 각도   ·   ' + keyLabel(p.h) + ' 꾹 눌러 힘 모으기 → 떼면 발사   ·   ' + keyLabel(p.l) + ' 탄 바꾸기   ·   ' + keyLabel(p.left) + ' ' + keyLabel(p.right) + ' 대포 굴리기   ·   ' + keyLabel(p.s) + ' 내리기');
     } else this.hCan.setText('');
     var b0 = BIND[0], b1 = BIND[1];
     var line1 = '1P  ' + keyLabel(b0.left) + keyLabel(b0.right) + ' 이동 · ' + keyLabel(b0.up) + ' 점프 · ' + keyLabel(b0.down) + ' 막기/대포 타기 · ' + keyLabel(b0.l) + ' 약 · ' + keyLabel(b0.h) + ' 강 · ' + keyLabel(b0.s) + ' 특수(↑↓) · ' + keyLabel(b0.sp) + ' 필살';
     var line2 = '2P  ←→ 이동 · ↑ 점프 · ↓ 막기/대포 · ' + keyLabel(b1.l) + '(,) 약 · ' + keyLabel(b1.h) + '(.) 강 · ' + keyLabel(b1.s) + '(/) 특수 · ' + keyLabel(b1.sp) + ' 필살';
-    this.hHelp.setText(this.mode === '2p' ? line1 + '      ' + line2 : this.mode === 'ai' ? line1 + '      ·  Esc 일시정지' : 'AI 관전 중  ·  Esc 일시정지 → Q 처음 화면');
+    var pty = this.def ? this.def.party : null;
+    this.hHelp.setText(this.def ? (pty === '2p' ? line1 + '      ' + line2 : pty === 'watch' ? 'AI 관전 중  ·  Esc 일시정지 → Q 처음 화면' : line1 + '      ·  Esc 일시정지')
+      : this.mode === '2p' ? line1 + '      ' + line2 : this.mode === 'ai' ? line1 + '      ·  Esc 일시정지' : 'AI 관전 중  ·  Esc 일시정지 → Q 처음 화면');
     // 오버레이
     var o = this.ov, t = this.ovT;
     if (this.ovKind === 'round') { o.setVisible(t < 80).setScale(Math.max(1, 1.8 - t * 0.12)).setAlpha(t < 70 ? 1 : (80 - t) / 10); o.front.setStroke('#1e3cb4', 22); this.ov2.setVisible(t < 80).setAlpha(t < 70 ? 1 : (80 - t) / 10); }
     else if (this.ovKind === 'fight') { o.setVisible(t < 34).setScale(Math.max(1, 2.6 - t * 0.35)).setAlpha(t < 26 ? 1 : (34 - t) / 8).setRotation(-0.08); o.front.setStroke('#c81e00', 22); o.setFill('#ffdc28'); this.ov2.setVisible(false); }
     else if (this.ovKind === 'ko') { o.setVisible(t < 140).setScale(Math.max(1, 3.0 - t * 0.4)).setAlpha(t < 126 ? 1 : (140 - t) / 14).setRotation(-0.07); o.front.setStroke('#ffe63c', 22); o.setFill('#ff2a1e'); this.ov2.setVisible(t > 20 && t < 140); }
+    else if (this.ovKind === 'gover') { o.setVisible(true).setScale(Math.max(0.62, 1.5 - t * 0.09)).setAlpha(1).setRotation(-0.04); o.front.setStroke('#b41400', 22); o.setFill('#ffdc32'); this.ov2.setVisible(t > 20).setScale(0.62).setAlpha(1); }
     else if (this.ovKind === 'over') { o.setVisible(true).setScale(Math.max(1, 2.2 - t * 0.12)).setAlpha(1).setRotation(-0.04); o.front.setStroke('#b41400', 22); o.setFill('#ffdc32'); this.ov2.setVisible(t > 20); }
     else { o.setVisible(false); this.ov2.setVisible(false); }
     // 일시정지
@@ -2470,7 +2513,8 @@ class BattleScene extends Phaser.Scene {
     if (this.paused) {
       this.pauseG.fillStyle(0x0a0a10, 0.9); this.pauseG.fillRect(0, 0, W, H);
       var lines = ['일시정지', '',
-        '목표: 상대 성을 부수고 왕을 쓰러뜨리기 (3판 2선승)   ·   배경: ' + this.layoutName,
+        (this.def ? (this.def.kind === 'boss' ? '목표: 쓰러뜨릴 수 없는 흑기사 대왕을 최대한 오래 막고 대미지 넣기 (30초마다 분노)' : '목표: 오른쪽에서 오는 적을 막고 왕 지키기 · 단검병 2대 · 검병 3대 · 철퇴 방패병 방패 2대 + 3대 · 10웨이브마다 대검 기사 10대') + '   ·   왕이 쓰러지면 게임 오버'
+          : '목표: 상대 성을 부수고 왕을 쓰러뜨리기 (3판 2선승)') + '   ·   배경: ' + this.layoutName,
         '대포: 자기 대포 옆에서 아래 키 → 위/아래 각도 · 좌우 = 대포 굴려서 옮기기 · 강 꾹 눌렀다 떼면 발사 · 약 = 폭탄/인간 포탄 · 특수 = 내리기',
         '투석기·공성 망치: 옆에서 아래 키로 잡기 · 투석기는 강 꾹 → 떼면 발사 · 망치는 밀어서 들이받기',
         '벽돌은 서로 붙어 있고, 큰 충격을 받으면 이음새가 끊어져 떨어져 나감',
@@ -2498,6 +2542,6 @@ var game = new Phaser.Game({
 window.__sfGame = game;
 window.__menu = menuState;
 window.__sfDbg = { fireCannon: fireCannon, mountSiege: mountSiege, startMove: startMove, requested: requested };
-window.__sfStart = function (mode, p1, p2) { game.scene.getScenes(true).forEach(function (s) { s.scene.stop(); }); game.scene.start('Battle', { mode: mode, p1: p1, p2: p2, wins: [0, 0], round: 1 }); };
+window.__sfStart = function (mode, p1, p2, party) { game.scene.getScenes(true).forEach(function (s) { s.scene.stop(); }); game.scene.start('Battle', { mode: mode, p1: p1, p2: p2, wins: [0, 0], round: 1, party: party || 'solo' }); };
 })();
 

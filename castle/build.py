@@ -9,6 +9,7 @@ poses = (root / 'src/poses_add.txt').read_text(encoding='utf-8')
 chars2 = chars2.replace('/* @@POSES@@ */', 'Object.assign(PO, {\n' + poses + '\n});')
 assert '/*@@CHARS2@@*/' in game
 game = game.replace('/*@@CHARS2@@*/', chars2)
+game = game.replace('/*@@DEFENSE@@*/', (root / 'src/defense.js').read_text(encoding='utf-8'))
 editor = (root / 'src/editor.js').read_text(encoding='utf-8')
 for t in (phaser, fabricjs, game, editor):
     assert '</script' not in t
