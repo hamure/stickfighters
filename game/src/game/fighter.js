@@ -132,7 +132,7 @@ export function startMove(f, key) {
     sfx('super'); game.flash = 6;
   }
 }
-export var BUSY = { assassin: { s: 'aknife', us: 'akfall' }, water: { s: 'wbubble', ds: 'wwave', us: 'wgeyser' }, bomber: { s: 'bbomb', ds: 'bchain', h: 'brocket' }, flare: { h: 'fwave' }, hayate: { s: 'hadoken' }, replica: { s: 'rcThrow', ds: 'rcPunch', us: 'rcUp' }, mecha: { s: 'drone', ds: 'mine' }, volt: { s: 'ballbolt', us: 'thunder' }, nature: { s: 'net', us: 'vspike', ds: 'tree' }, orange: { s: 'fireball' }, grey: { s: 'shard', ds: 'spikewave' }, ice: { s: 'javelin', us: 'cage', ds: 'vortex' } };
+export var BUSY = { gravity: { s: 'gstone', ds: 'gfield', us: 'glift' }, assassin: { s: 'aknife', us: 'akfall' }, water: { s: 'wbubble', ds: 'wwave', us: 'wgeyser' }, bomber: { s: 'bbomb', ds: 'bchain', h: 'brocket' }, flare: { h: 'fwave' }, hayate: { s: 'hadoken' }, replica: { s: 'rcThrow', ds: 'rcPunch', us: 'rcUp' }, mecha: { s: 'drone', ds: 'mine' }, volt: { s: 'ballbolt', us: 'thunder' }, nature: { s: 'net', us: 'vspike', ds: 'tree' }, orange: { s: 'fireball' }, grey: { s: 'shard', ds: 'spikewave' }, ice: { s: 'javelin', us: 'cage', ds: 'vortex' } };
 export function projBusy(f, r) {
   var mv = f.def.moves[r]; if (mv && mv.custom) return countSkill(f.idx, r) > 0;
   var bk = baseOf(f.key), b = BUSY[bk], mx = (BUSY_MAX[bk] && BUSY_MAX[bk][r]) || 1; return !!(b && b[r] && countEnts(b[r], f.idx) >= mx); }

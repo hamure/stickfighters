@@ -108,7 +108,7 @@ export function stageAmbient(base) {
   }
 }
 
-const BACK_ENTS = { wpuddle: 1, shield: 1, cloud: 1, glacier: 1, net: 1, tree: 1, forest: 1, storm: 1, wrath: 1, orbital: 1 };
+const BACK_ENTS = { gcrack: 1, gfield: 1, wpuddle: 1, shield: 1, cloud: 1, glacier: 1, net: 1, tree: 1, forest: 1, storm: 1, wrath: 1, orbital: 1 };
 
 // ---------------------------------------------------------------- 렌더러
 export class WorldRenderer {

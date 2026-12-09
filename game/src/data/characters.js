@@ -337,7 +337,34 @@ DEFS.gambler.stance = 'ST_GAMB';
 DEFS.bomber.stance = 'ST_BOMB';
 DEFS.water.stance = 'ST_WATER';
 DEFS.assassin.stance = 'ST_ASSN';
-export var CHARS = ['orange', 'ice', 'grey', 'nature', 'volt', 'mecha', 'replica', 'hayate', 'flare', 'gambler', 'bomber', 'water', 'assassin'];
+// 그래비터: 중력석·중력장·반중력·중력 붕괴 (기술 움직임은 game/gravity.js)
+DEFS.gravity = {
+  name: '그래비터', color: '#7a3ad0', walk: 6.6, back: 5.2, jump: -30, win: 'ARMS_OUT', winWpn: null, stance: 'ST_GRAV',
+  moves: {
+    l: M({ total: 15, hit: [4, 7], box: [35, -295, 125, 75], dmg: 42, hs: 15, bs: 10, kb: 7, stop: 5, word: '쿵', sfx: 'punch',
+      anim: [[0, 'PUNCH_W'], [3, 'PUNCH_H'], [7, 'PUNCH_H'], [15, 'IDLE']], anim2: [[0, 'PUNCH_W'], [3, 'PUNCH_H2'], [7, 'PUNCH_H2'], [15, 'IDLE']],
+      cancel: 5, chain: ['l', 'h', 'cl', 'ch', 's', 'us', 'ds', 'sp'] }),
+    // 강: 인력 장타 — 멀리서 끌어당긴 뒤 묵직한 장타
+    h: M({ total: 38, hit: [7, 11], box: [40, -320, 300, 130], dmg: 18, hs: 16, bs: 10, kb: -14, stop: 4, word: '끌려온다!', sfx: 'whoosh',
+      multi: [[7, 11], [20, 25]], parts: [null, { dmg: 58, hs: 22, bs: 12, kb: 15, stop: 8, word: '쿵!', sfx: 'boom_s', big: true, box: [30, -320, 160, 150] }],
+      anim: [[0, 'HADO_W'], [6, 'HADO'], [14, 'HADO_W'], [19, 'PALM'], [30, 'PALM'], [38, 'IDLE']], cancel: 26, chain: ['s', 'us', 'ds', 'sp'], startSfx: 'whoosh' }),
+    cl: null, ch: null, jl: null,
+    // 점프 강: 중력 낙하
+    jh: M({ air: true, total: 24, hit: [5, 14], box: [-30, -150, 190, 170], dmg: 55, hs: 17, bs: 10, kb: 6, knock: true, launch: 14, stop: 6, word: '쾅', sfx: 'boom_s',
+      anim: [[0, 'JUMP'], [4, 'AIRK'], [24, 'AIRK']] }),
+    // 특수: 중력석
+    s: M({ total: 32, spawn: { f: 9, fn: 'gStone' }, anim: [[0, 'THROW_W'], [7, 'THROW_H'], [26, 'THROW_H'], [32, 'IDLE']] }),
+    // ↑+특수: 반중력
+    us: M({ total: 34, spawn: { f: 10, fn: 'gLift' }, anim: [[0, 'CROUCH'], [8, 'SKY'], [28, 'SKY'], [34, 'IDLE']] }),
+    // ↓+특수: 중력장
+    ds: M({ total: 40, spawn: { f: 9, fn: 'gField' }, anim: [[0, 'CROUCH'], [8, 'ARMS_OUT'], [34, 'ARMS_OUT'], [40, 'IDLE']] }),
+    // 필살: 중력 붕괴
+    sp: M({ total: 48 + 40, super: true, cine: 48, invul: [0, 88], spawn: { f: 48, fn: 'gCrush' }, title: '중력 붕괴', anim: [[0, 'SKY'], [48, 'ARMS_OUT'], [88, 'ARMS_OUT']] })
+  }
+};
+DEFS.gravity.moves.cl = DEFS.grey.moves.cl; DEFS.gravity.moves.ch = DEFS.grey.moves.ch; DEFS.gravity.moves.jl = DEFS.grey.moves.jl;
+(function (mv) { mv.parts = mv.parts.map(function (o) { return Object.assign({}, mv, o || {}, { partsBase: mv }); }); })(DEFS.gravity.moves.h);
+export var CHARS = ['orange', 'ice', 'grey', 'nature', 'volt', 'mecha', 'replica', 'hayate', 'flare', 'gambler', 'bomber', 'water', 'assassin', 'gravity'];
 export var MOBC = '#151515';
 DEFS.mdagger = { name: '단검병', color: MOBC, walk: 5.4, back: 4.4, jump: -27, win: 'IDLE', winWpn: null, hold: 'dagger', range: 150, cd: [30, 70],
   moves: { l: M({ total: 24, hit: [8, 11], box: [30, -290, 150, 80], dmg: 32, hs: 14, bs: 10, kb: 6, stop: 5, word: '푹', sfx: 'punch', wpn: 'dagger', trail: true,
@@ -383,6 +410,8 @@ export var CINFO = {
     moves: ['약: 물 주먹 (최대 3연타)', '강: 물대포 (멀리 밀어냄) · 점프 중 강: 물방울 탄', '↓+강: 다리 걸기 (넘어뜨림, 앉아서 막기)', '특수: 거품 감옥 (맞으면 1초 남짓 갇힘)', '↑+특수: 물기둥 (상대 발밑에서 솟구쳐 띄움)', '↓+특수: 파도 (바닥을 타고 밀려가 넘어뜨림)', '필살 (게이지 MAX): 쓰나미 — 무조건 잡힘 · 화살표를 순서대로 눌러 탈출 (틀리면 문제 +1)'] },
   assassin: { bg: '#1a1a22', name: '#ff4a4a', aura: '#ff3a3a', flame: '#ff6a6a', weapon: '무기: 칼 · 권총 · 소총 · 미니건', pose: 'GUN', wpn: null, voice: 'n_assassin', win: 'wa', desc: '칼과 총의 암살자 · 필살기 「처형」은 붙잡으면 끝까지!',
     moves: ['약: 칼 베기 (최대 3연타)', '강: 찌르고 베기 (2연타)', '↓+강: 다리 걸기 (넘어뜨림, 앉아서 막기)', '특수: 칼 던지기 (포물선) → 곧바로 권총 한 발', '↑+특수: 칼 3개를 하늘로 → 상대 주위에 무작위로 떨어짐', '↓+특수: 강한 펀치 → 맞으면 물러난 상대에게 권총 사격', '필살 (게이지 MAX): 처형 — 돌진해 5번 베고 띄움 → 소총 → 물러남 → 확대되다 풀리며 미니건 50발 (붙잡히면 둘 다 조작 불가)'] },
+  gravity: { bg: '#2a1048', name: '#d8b8ff', aura: '#b07aff', flame: '#c89aff', weapon: '무기: 중력 · 중력석', pose: 'ARMS_OUT', wpn: null, voice: 'n_gravity', win: 'wgv', desc: '끌어당기고 띄우고 짓누르는 중력술사',
+    moves: ['약: 중력 주먹 (최대 3연타)', '강: 인력 장타 — 멀리서 끌어당긴 뒤 장타 (2연타) · 점프 중 강: 중력 낙하', '↓+강: 다리 걸기 (넘어뜨림, 앉아서 막기)', '특수: 중력석 — 맞으면 돌이 떠올랐다가 상대 위치로 다시 떨어짐', '↑+특수: 반중력 — 상대 발밑 고리에 걸리면 둥실 떴다가 바닥에 내리꽂힘', '↓+특수: 중력장 — 주변 중력을 강화해 적을 끌어내리며 계속 피해 · 끝에 쾅', '필살 (게이지 MAX): 중력 붕괴 — 맵 전체를 짓누름 (날아다니던 것도 떨어짐)'] },
   rclone: { bg: '#16648a', name: '#8ae6ff', aura: '#9af0ff', flame: '#8ae6ff', weapon: '', pose: 'IDLE', wpn: null, voice: null, win: null, desc: '', moves: [] }
 };
 // 수류탄 아이템: 강공격을 누르는 동안 힘을 모아 던짐

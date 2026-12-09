@@ -8,7 +8,7 @@ import { mkWord } from './fx.js';
 import { setMissionStars } from './achieve.js';
 import { game } from './state.js';
 
-export const MISSION_CHARS = ['orange', 'ice', 'grey', 'nature', 'volt', 'mecha', 'replica', 'hayate', 'flare', 'gambler', 'bomber', 'water', 'assassin'];
+export const MISSION_CHARS = ['orange', 'ice', 'grey', 'nature', 'volt', 'mecha', 'replica', 'hayate', 'flare', 'gambler', 'bomber', 'water', 'assassin', 'gravity'];
 const SPECIAL_KEYS = { s: 1, us: 1, ds: 1, cmf: 1, cmb: 1, js: 1 };
 export async function startMission(key, i) {
   applyRoster();

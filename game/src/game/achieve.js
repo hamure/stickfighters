@@ -79,7 +79,7 @@ export function achMatchWin(w) {
   if (game.ai && w.idx === 0 && game.aiLv >= 2) unlock('hard_win');
   if (game.vbattle) unlock('vb_win');
   const base = w.def && (w.def.base || w.key);
-  if (['orange', 'ice', 'grey', 'nature', 'volt', 'mecha', 'replica', 'hayate', 'flare', 'gambler', 'bomber', 'water', 'assassin'].indexOf(w.key) >= 0) achWinChar(w.key);
+  if (['orange', 'ice', 'grey', 'nature', 'volt', 'mecha', 'replica', 'hayate', 'flare', 'gambler', 'bomber', 'water', 'assassin', 'gravity'].indexOf(w.key) >= 0) achWinChar(w.key);
   else if (base) achWinChar(base);
 }
 export { unlock as achUnlock, ACHIEVEMENTS };

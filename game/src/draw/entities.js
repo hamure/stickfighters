@@ -10,6 +10,7 @@ import { ctx, outlinedText, rrect } from '../gfx/ctx.js';
 import { drawBolt, drawSigil, drawVine } from './fighters.js';
 import { drawEvMeteor, drawBsWave, drawBsFire, drawRaceObj } from './fun.js';
 import { drawBRocket, drawBBomb, drawBBlast, drawBNuke } from './bomber.js';
+import { drawGStone, drawGField, drawGLift, drawGCrush, drawGCrack } from './gravity.js';
 import { drawAKnife, drawAKStuck, drawABullet, drawAKFall, drawASlashFx, drawATracer } from './assassin.js';
 import { drawWJet, drawWDrop, drawWBubble, drawWGeyser, drawWWave, drawWTsunami, drawWPuddle } from './water.js';
 import { drawCTrap, drawCReflect, drawCSuper, drawCMeteor } from './charx.js';
@@ -189,6 +190,11 @@ export function drawEnt(e) {
     case 'wtsunami': drawWTsunami(e); break;
     case 'wpuddle': drawWPuddle(e); break;
     case 'aknife': drawAKnife(e); break;
+    case 'gstone': drawGStone(e); break;
+    case 'gfield': drawGField(e); break;
+    case 'glift': drawGLift(e); break;
+    case 'gcrush': drawGCrush(e); break;
+    case 'gcrack': drawGCrack(e); break;
     case 'akstuck': drawAKStuck(e); break;
     case 'abullet': drawABullet(e); break;
     case 'akfall': drawAKFall(e); break;
@@ -523,6 +529,9 @@ export function drawParts(parts) {
       var wr = p.r0 + (p.max - p.life) * (p.g || 5);
       ctx.globalAlpha = a * 0.9; ctx.strokeStyle = p.c || '#bfe8ff'; ctx.lineWidth = 3 + 3 * a;
       ctx.beginPath(); ctx.ellipse(p.x, p.y, wr, wr * 0.22, 0, 0, Math.PI * 2); ctx.stroke();
+    } else if (p.k === 'smoke') {
+      ctx.globalAlpha = a * 0.55; ctx.fillStyle = p.c || '#7a4ac0';
+      var sr = (10 + (p.max - p.life) * 1.4) * p.s; ctx.beginPath(); ctx.arc(p.x, p.y, sr, 0, Math.PI * 2); ctx.fill();
     } else if (p.k === 'mist') {
       ctx.globalAlpha = a * 0.35; ctx.fillStyle = '#d8f0ff';
       var mr = (14 + (p.max - p.life) * 1.8) * p.s; ctx.beginPath(); ctx.arc(p.x, p.y, mr, 0, Math.PI * 2); ctx.fill();

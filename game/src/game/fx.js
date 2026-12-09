@@ -46,6 +46,7 @@ export function updateFx() {
     else if (p.k === 'dust') { p.x += p.vx; p.y += p.vy; p.vx *= 0.9; p.vy *= 0.9; }
     else if (p.k === 'drop') { p.x += p.vx; p.y += p.vy; p.vy += 0.8; p.vx *= 0.985; if (p.y > (p.fl || GROUND) - 3) p.life = 0; }   // 물방울: 바닥에 닿으면 사라짐
     else if (p.k === 'bub') { p.x += p.vx + Math.sin((p.max - p.life) * 0.3 + p.ph) * 0.8; p.y += p.vy; p.vy *= 0.98; }        // 떠오르는 작은 거품
+    else if (p.k === 'smoke') { p.x += p.vx; p.y += p.vy; p.vx *= 0.95; }
     else if (p.k === 'mist') { p.x += p.vx; p.y += p.vy; p.vx *= 0.94; p.vy *= 0.94; }
     else if (p.k === 'chip') { p.x += p.vx; p.y += p.vy; p.vy += 0.9; p.rot += p.sp; if (p.y > GROUND - 4) { p.y = GROUND - 4; p.vy *= -0.3; p.vx *= 0.6; } }
   });

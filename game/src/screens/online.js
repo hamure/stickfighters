@@ -51,7 +51,7 @@ function render() {
       <div class="row"><input id="sfoCode" maxlength="6" placeholder="방 코드" value="${q}"><button id="sfoJoin">참가</button></div>
       <div class="row"><button class="alt" id="sfoBack">← 메뉴로</button></div>
       <div class="msg">${st === 'error' ? net.msg : game.netNotice || ''}</div>
-      <div class="small">· 기본 캐릭터 13명으로 대전해요 (편집기로 만든 캐릭터는 아직 안 돼요)<br>· 회사·학교 망에서는 연결이 막힐 수 있어요</div>`;
+      <div class="small">· 기본 캐릭터 14명으로 대전해요 (편집기로 만든 캐릭터는 아직 안 돼요)<br>· 회사·학교 망에서는 연결이 막힐 수 있어요</div>`;
   }
   const $ = (id) => el.querySelector('#' + id);
   if ($('sfoHost')) $('sfoHost').onclick = () => { sfx('select'); game.netNotice = ''; hostRoom(changed); };

@@ -614,7 +614,7 @@ class CharEditor {
       if (this.tab === 'head') {
         h += `<h3>머리 장식</h3>${pv}
           <div class="sce-note">머리(흰 원)에 씌울 모자·가면·뿔 등을 그려요. 오른쪽이 얼굴 앞쪽이에요.</div>
-          ${ch.base === 'mecha' || ch.base === 'replica' || ch.base === 'bomber' || ch.base === 'water' || ch.base === 'assassin' ? `<div class="sfe-row"><label><input type="checkbox" data-f="hideBase"${ch.head.hideBase ? ' checked' : ''}> ${ch.base === 'mecha' ? '메카 헬멧' : ch.base === 'bomber' ? '폭탄 머리·심지' : '래플리커 머리띠'} 숨기기</label></div>` : ''}`;
+          ${ch.base === 'mecha' || ch.base === 'replica' || ch.base === 'bomber' || ch.base === 'water' || ch.base === 'assassin' || ch.base === 'gravity' ? `<div class="sfe-row"><label><input type="checkbox" data-f="hideBase"${ch.head.hideBase ? ' checked' : ''}> ${ch.base === 'mecha' ? '메카 헬멧' : ch.base === 'bomber' ? '폭탄 머리·심지' : '래플리커 머리띠'} 숨기기</label></div>` : ''}`;
       } else if (this.tab === 'clothes') {
         h += `<h3>옷</h3>${pv}<div class="sce-note">몸 위에 띠·목도리·조끼·장갑·신발 등을 그려요. 도형 하나는 가장 가까운 뼈(몸통·팔·다리)에 붙어 같이 움직여요 — 팔과 다리는 따로따로 그리세요.</div>`;
       } else if (this.tab === 'vart') {

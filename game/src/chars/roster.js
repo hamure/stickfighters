@@ -4,7 +4,7 @@ import { CHARS, CINFO, DEFS, M } from '../data/characters.js';
 import { blankLook, blankStats, cleanLook, cleanStats, cleanSuper, capSkill, statMulOf, PASSIVES, SUPER_TOTAL } from './charx.js';
 
 export const STORE_KEY = 'sf2_chars';
-export const BUILTIN = ['orange', 'ice', 'grey', 'nature', 'volt', 'mecha', 'replica', 'hayate', 'flare', 'gambler', 'bomber', 'water', 'assassin'];
+export const BUILTIN = ['orange', 'ice', 'grey', 'nature', 'volt', 'mecha', 'replica', 'hayate', 'flare', 'gambler', 'bomber', 'water', 'assassin', 'gravity'];
 export const MAX_CUSTOM = 12;
 export const SLOTS = [['s', '특수'], ['us', '↑+특수'], ['ds', '↓+특수']];
 
@@ -124,6 +124,7 @@ export function lookOf(key) { const c = CINFO[key]; return (c && c.look) || null
 export function headbandFor(key) { if (key === 'rclone') return true; if (baseOf(key) !== 'replica') return false; const l = lookOf(key); return !(l && l.head && l.head.hideBase); }
 export function gamblerFor(key) { return baseOf(key) === 'gambler'; }
 export function bomberFor(key) { if (baseOf(key) !== 'bomber') return false; const l = lookOf(key); return !(l && l.head && l.head.hideBase); }
+export function gravityFor(key) { if (baseOf(key) !== 'gravity') return false; const l = lookOf(key); return !(l && l.head && l.head.hideBase); }
 export function assassinFor(key) { if (baseOf(key) !== 'assassin') return false; const l = lookOf(key); return !(l && l.head && l.head.hideBase); }
 export function waterFor(key) { if (baseOf(key) !== 'water') return false; const l = lookOf(key); return !(l && l.head && l.head.hideBase); }
 export function flareFor(key) { return baseOf(key) === 'flare'; }

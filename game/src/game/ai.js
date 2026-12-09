@@ -16,7 +16,7 @@ export var AI_LV = [
   { name: '마스터', desc: '챌린저 실력 + 체력·공격력 2배', react: 4, block: 0.8, aggr: 0.78, combo: 0.9, spec: 0.38, parry: 0.18, counter: 0.1, dodge: 0.8, sup: 1, revive: 1, mul: 2, col: '#c040ff' },
   { name: '임파서블', desc: '최강 AI + 체력 3배 · 공격력 2.5배', react: 3, block: 0.85, aggr: 0.82, combo: 0.95, spec: 0.4, parry: 0.22, counter: 0.12, dodge: 0.85, sup: 1, revive: 1, hpMul: 3, dmgMul: 2.5, col: '#ff2a5a' }
 ];
-export var PREF = { assassin: 200, water: 300, bomber: 380, gambler: 260, flare: 230, hayate: 200, replica: 190, orange: 170, ice: 250, grey: 190, nature: 300, volt: 210, mecha: 220 };
+export var PREF = { gravity: 300, assassin: 200, water: 300, bomber: 380, gambler: 260, flare: 230, hayate: 200, replica: 190, orange: 170, ice: 250, grey: 190, nature: 300, volt: 210, mecha: 220 };
 export var PROJ_T = ['brocket', 'bbomb', 'bbomb2', 'hadoken', 'fwave', 'gshot', 'gcoin', 'tbullet', 'rrock', 'cskill', 'fireball', 'shard', 'javelin', 'bullet', 'ballbolt', 'rocket', 'mbeam'];
 export function plabel(i) { return (game.ai && i === 1) ? 'AI ' + AI_LV[game.aiLv].name : '플레이어' + (i + 1); }
 export function St(hold, press, n) { return { hold: hold || {}, press: press, n: n || 1 }; }

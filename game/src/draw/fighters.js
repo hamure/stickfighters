@@ -5,7 +5,7 @@ import { CINFO, NET_HALF } from '../data/characters.js';
 import { game } from '../game/state.js';
 import { ctx, hooks, rrect } from '../gfx/ctx.js';
 import { drawHeadArt, drawWeaponArt } from '../chars/shapes.js';
-import { assassinFor, waterFor, bomberFor, flareFor, gamblerFor, giFor, hayateHeadFor, headbandFor, helmetFor, lookOf } from '../chars/roster.js';
+import { gravityFor, assassinFor, waterFor, bomberFor, flareFor, gamblerFor, giFor, hayateHeadFor, headbandFor, helmetFor, lookOf } from '../chars/roster.js';
 import { drawGi } from './hayate.js';
 import { drawFlareLook } from './flare.js';
 import { drawGamblerLook, drawGoldAura } from './gambler.js';
@@ -14,6 +14,7 @@ import { drawBodyLook, drawClothes, drawFaceHair, ghostColor } from './charx.js'
 import { drawBomberLook } from './bomber.js';
 import { drawWaterLook, drawBubbleTrap } from './water.js';
 import { drawAssassinLook, drawAWeapon } from './assassin.js';
+import { drawGravityLook } from './gravity.js';
 import { drawGrenadeAt } from './entities.js';
 
 export function drawStick(p, col, lw, k, hm) {
@@ -161,6 +162,7 @@ export function drawLookHead(key, pts, k, face, hm) {
   if (bomberFor(key)) drawBomberLook(pts, kh, face);
   if (waterFor(key)) drawWaterLook(pts, kh, face);
   if (assassinFor(key)) drawAssassinLook(pts, kh, face);
+  if (gravityFor(key)) { drawGravityLook(pts, kh, face, true); drawGravityLook(pts, kh, face, false); }
   drawFaceHair(key, pts, kh, face);
   if (helmetFor(key)) drawHelmet(pts[4], pts[5], kh, face);
   if (headbandFor(key)) drawHeadband(pts[4], pts[5], kh, face);
