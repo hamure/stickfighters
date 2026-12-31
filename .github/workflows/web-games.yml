@@ -24,11 +24,17 @@ jobs:
           cmp classic/index.html "$RUNNER_TEMP/classic.html"
           npm ci --prefix game
           npm run --prefix game build
+          git diff --exit-code -- game/src/editor/CharEditor.js game/src/editor/StageEditor.js game/src/game/vehicle.js classic/src/original.html classic/src/net.js
       - name: Prepare browser and Korean fonts
         run: |
           npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.62.1
           npx playwright install --with-deps chromium
           sudo apt-get install -y fonts-noto-cjk
+      - name: Confirm reproducible v2 HTML
+        run: |
+          sha256sum game/dist/*.html > "$RUNNER_TEMP/html.sha256"
+          npm run --prefix game build
+          sha256sum --check "$RUNNER_TEMP/html.sha256"
       - run: node tools/browser.cjs
       - uses: actions/upload-artifact@v4
         if: always()
