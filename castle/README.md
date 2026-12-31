@@ -13,5 +13,6 @@
 **바로 하기: https://hamure.github.io/stickfighters/castle/**
 
 - `index.html` — 게임 (이 파일 하나로 실행, 라이브러리 포함 · 오프라인 가능)
-- `src/game.js` — 게임 본체 · `src/chars2.js` — 추가 캐릭터 · `src/editor.js` — 배경 편집기 · `src/defense.js` — 보스전·웨이브 · `src/net.js` — 네트워크 대전(PeerJS) · `src/voice.html` — 음성
-- 다시 만들기: `npm install phaser@3.80.1 fabric@5.3.0 peerjs@1.5.4` 후 `python3 build.py` → `out/` 폴더에 HTML 생성
+- 소스는 [기능별 개발 안내](PROJECT.md)와 [파일 결합 순서](src/modules.json)를 참고하세요. AI 작업 규칙은 [AGENTS.md](AGENTS.md)에 있습니다.
+- `castle/`에서 `python3 build.py`로 오프라인 HTML을 `out/`에 생성합니다. `python3 build.py --update`로 게시용 index.html도 갱신합니다.
+- `python3 build.py --check`와 `node tests/rules.cjs`로 검증합니다. GitHub Actions에서 브라우저 테스트와 단일 HTML 아티팩트 생성도 진행합니다.

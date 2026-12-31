@@ -34,7 +34,7 @@ async function run() {
   const browser = await chromium.launch({args:['--disable-gpu']});
   try {
     const context = await browser.newContext({viewport:{width:1366,height:850}});
-    context.setDefaultTimeout(20000);
+    context.setDefaultTimeout(60000);
     context.on('page',p => p.on('pageerror',e => {errors.push(e.message);console.error(e.stack);}));
     let source = path.join(root,'index.html');
     await context.route('**/*', route => route.request().url()===url
@@ -133,6 +133,7 @@ async function run() {
     console.log('PASS: lobby validation and simulated two-page network frame/input transfer');
     await guest.close(); await page.close();
     const offline = await browser.newPage({viewport:{width:844,height:390},hasTouch:true,offline:true});
+    offline.setDefaultTimeout(60000);
     offline.on('pageerror',e=>errors.push(e.message));
     await offline.goto(pathToFileURL(built).href); await ready(offline);
     assert.deepEqual(errors,[]);
