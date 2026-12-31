@@ -1,0 +1,47 @@
+name: Castle Break build and tests
+on:
+  push:
+    branches: [main]
+    paths: ['castle/**', '.github/workflows/castle.yml']
+  pull_request:
+    paths: ['castle/**', '.github/workflows/castle.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  castle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: castle
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build standalone HTML and test rules and saves
+        run: |
+          python3 build.py --check
+          python3 tests/build_test.py
+          node tests/rules.cjs
+          if git cat-file -e HEAD^:castle/index.html 2>/dev/null; then
+            git show HEAD^:castle/index.html > "$RUNNER_TEMP/castle-previous.html"
+            echo "CASTLE_PREVIOUS_HTML=$RUNNER_TEMP/castle-previous.html" >> "$GITHUB_ENV"
+          fi
+      - name: Install Chromium for isolated tests
+        run: |
+          npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.62.1
+          npx playwright install --with-deps chromium
+      - name: Test battles, editor, network simulation and offline startup
+        run: node tests/browser.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CastleBreak
+          path: castle/out/*.html
+          if-no-files-found: error
