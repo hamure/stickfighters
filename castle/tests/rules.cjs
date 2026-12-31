@@ -19,11 +19,12 @@ const storage = {
   removeItem: k => data.delete(k)
 };
 function open(localStorage = storage) {
-  const context = {window:{addEventListener(){}}, localStorage,
+  const handlers = {};
+  const context = {window:{addEventListener(k,fn){handlers[k]=fn}}, localStorage,
     Phaser:{Physics:{Matter:{Matter:{}}},Scene:class {}}};
   vm.runInNewContext(game.slice(0,boot) +
-    'window.test={CH_KEYS,CH,BIND,menuState,saveOpts,loadRecords,saveRecords,waveList,baseBudget,sideCost,toFull,aiRepair};})();', context);
-  return {...context.window.test,...context.window.SFCB};
+    'window.test={getMenuSummary,CH_KEYS,CH,BIND,menuState,saveOpts,loadRecords,saveRecords,waveList,baseBudget,sideCost,toFull,aiRepair};})();', context);
+  return {...context.window.test,...context.window.SFCB,handlers};
 }
 const plain = value => JSON.parse(JSON.stringify(value));
 const a = open();
@@ -74,3 +75,49 @@ assert.equal(blocked.getSel(),'default');
 assert.equal(blocked.saveUserLayout(layout),false);
 assert.equal(blocked.getLayout('legacy').name,layout.name);
 console.log('PASS: script syntax, 13 characters, waves, repair, 6 save keys, legacy layouts, unavailable storage');
+
+// Browsers can still read an old value after a quota error on a new write.
+const persisted = new Map(data);
+let full = true, reads = 0;
+const quota = {
+  getItem(k) { reads++; return persisted.get(k) ?? null; },
+  setItem(k,v) { if(full) throw Error('quota'); persisted.set(k,String(v)); },
+  removeItem(k) { if(full) throw Error('denied'); persisted.delete(k); }
+};
+const q = open(quota);
+const edited = {...layout,name:'임시 작업'};
+assert.equal(q.saveUserLayout(edited),false);
+assert.equal(q.getLayout('legacy').name,'임시 작업');
+assert.equal(open(quota).getLayout('legacy').name,'수정한 배경');
+const def = plain(q.factoryLayout());
+def.blocks[0].a=7;
+assert.equal(q.saveDefaultLayout(def),false);
+assert.equal(q.defaultLayout().blocks[0].a,7);
+q.resetDefaultLayout();
+assert.equal(q.defaultLayout().edited,undefined);
+q.setSel('default');
+assert.equal(q.getSel(),'default');
+full=false;
+assert(q.saveUserLayout(q.getLayout('legacy')));
+assert.equal(open(quota).getLayout('legacy').name,'임시 작업');
+assert(q.saveDefaultLayout(def));
+assert.equal(open(quota).defaultLayout().blocks[0].a,7);
+console.log('PASS: quota failure keeps session edits and leaves persisted values intact; retry works');
+
+q.setSel('legacy');
+reads = 0;
+for (let i=0;i<600;i++) assert.equal(q.getMenuSummary().name,'임시 작업');
+assert.equal(reads,4);
+assert(q.saveUserLayout({...layout,name:'새 이름'}));
+assert.equal(q.getMenuSummary().name,'새 이름');
+q.saveRecords({...records,wave:18});
+assert.equal(q.getMenuSummary().records.wave,18);
+persisted.set('sfcb_layout_sel','default');
+q.handlers.storage({key:'sfcb_layout_sel'});
+assert.equal(q.getMenuSummary().name,'기본');
+q.setSel('legacy');
+assert.equal(q.getMenuSummary().name,'새 이름');
+assert(q.deleteLayout('legacy'));
+assert.equal(persisted.get('sfcb_layout_sel'),'default');
+assert.equal(q.getMenuSummary().name,'기본');
+console.log('PASS: 600 menu queries, 4 storage reads; save, external change and selected deletion refresh menu');

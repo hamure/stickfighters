@@ -10,9 +10,17 @@ window.SFCB = {
     return saveLayouts(arr);
   },
   factoryLayout: factoryLayout,
-  saveDefaultLayout: function (L) { var c = cleanLayout(L); c.id = 'default'; c.name = '기본'; defaultMem = c; try { localStorage.setItem(DEFAULT_KEY, JSON.stringify(c)); return true; } catch (e) { return false; } },
-  resetDefaultLayout: function () { defaultMem = null; try { localStorage.removeItem(DEFAULT_KEY); } catch (e) {} },
-  deleteLayout: function (id) { saveLayouts(loadLayouts().filter(function (x) { return x.id !== id; })); if (getSel() === id) setSel('default'); },
+  saveDefaultLayout: function (L) {
+    var c = cleanLayout(L); c.id = 'default'; c.name = '기본';
+    return writeLayoutValue(DEFAULT_KEY, JSON.stringify(c));
+  },
+  resetDefaultLayout: function () { return writeLayoutValue(DEFAULT_KEY, null); },
+  deleteLayout: function (id) {
+    var selected = getSel() === id;
+    var ok = saveLayouts(loadLayouts().filter(function (x) { return x.id !== id; }));
+    if (selected && !setSel('default')) ok = false;
+    return ok;
+  },
   storageOK: function () { try { localStorage.setItem('sfcb_t', '1'); localStorage.removeItem('sfcb_t'); return true; } catch (e) { return false; } }
 };
 

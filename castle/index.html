@@ -435,12 +435,39 @@ function colX(team, col) { var x = CX0 + col * U; return team === 0 ? x : W - x;
 // ---------------------------------------------------------------- 배경(성 배치) 저장소
 // 형식: { id, name, mirror, blocks:[{x,y,w,h,mat,a}], kings:[{x,y}], cannons:[{x,y}], spawns:[{x,y}] }
 //  x,y = 블록 중심 / 왕·부활 지점은 발 위치 / 대포는 바닥 가운데. mirror=true면 왼쪽만 저장하고 오른쪽은 좌우 반전.
-var LAYOUT_KEY = 'sfcb_layouts_v1', LAYOUT_SEL_KEY = 'sfcb_layout_sel', layoutMem = null, selMem = 'default';
+var LAYOUT_KEY = 'sfcb_layouts_v1', LAYOUT_SEL_KEY = 'sfcb_layout_sel';
+var DEFAULT_KEY = 'sfcb_default_v1';
+// A quota failure can leave an older, readable value on disk. Prefer pending edits
+// in this tab until that key is saved successfully. Never write on a read.
+var pendingLayouts = new Map(), lastLayoutValues = new Map();
+var menuSummary = null;
+window.addEventListener('storage', function (e) {
+  if (e.key == null || [LAYOUT_KEY, LAYOUT_SEL_KEY, DEFAULT_KEY, REC_KEY].includes(e.key)) {
+    menuSummary = null;
+  }
+});
+function readLayoutValue(key) {
+  if (pendingLayouts.has(key)) return pendingLayouts.get(key);
+  try { lastLayoutValues.set(key, localStorage.getItem(key)); } catch (e) {}
+  return lastLayoutValues.get(key);
+}
+function writeLayoutValue(key, value) {
+  menuSummary = null;
+  try {
+    if (value === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, value);
+    pendingLayouts.delete(key);
+    lastLayoutValues.set(key, value);
+    return true;
+  } catch (e) {
+    pendingLayouts.set(key, value);
+    return false;
+  }
+}
 function r1(v) { return Math.round(v * 10) / 10; }
-var DEFAULT_KEY = 'sfcb_default_v1', defaultMem = null;
 function defaultLayout() {
-  var o = defaultMem;
-  try { var t = JSON.parse(localStorage.getItem(DEFAULT_KEY) || 'null'); if (t) o = t; } catch (e) {}
+  var o;
+  try { o = JSON.parse(readLayoutValue(DEFAULT_KEY) || 'null'); } catch (e) {}
   if (o && validLayout(o)) { var c = cleanLayout(o); c.id = 'default'; c.name = '기본'; c.builtIn = true; c.edited = true; return c; }
   return factoryLayout();
 }
@@ -472,17 +499,24 @@ function cleanLayout(L) {
   };
 }
 function loadLayouts() {
-  try { var a = JSON.parse(localStorage.getItem(LAYOUT_KEY) || 'null'); if (Array.isArray(a)) { layoutMem = a.filter(validLayout); return layoutMem.slice(); } } catch (e) {}
-  return (layoutMem || []).slice();
+  try {
+    var a = JSON.parse(readLayoutValue(LAYOUT_KEY) || 'null');
+    if (Array.isArray(a)) return a.filter(validLayout);
+  } catch (e) {}
+  return [];
 }
 function saveLayouts(arr) {
-  layoutMem = arr.slice();
-  try { localStorage.setItem(LAYOUT_KEY, JSON.stringify(arr)); return true; } catch (e) { return false; }
+  return writeLayoutValue(LAYOUT_KEY, JSON.stringify(arr));
 }
 function allLayouts() { return [defaultLayout()].concat(loadLayouts()); }
 function getLayout(id) { var all = allLayouts(); for (var i = 0; i < all.length; i++) if (all[i].id === id) return all[i]; return all[0]; }
-function getSel() { var v = selMem; try { v = localStorage.getItem(LAYOUT_SEL_KEY) || selMem; } catch (e) {} return getLayout(v).id; }
-function setSel(id) { selMem = id; try { localStorage.setItem(LAYOUT_SEL_KEY, id); } catch (e) {} }
+function selectedLayout() { return getLayout(readLayoutValue(LAYOUT_SEL_KEY) || 'default'); }
+function getSel() { return selectedLayout().id; }
+function setSel(id) { return writeLayoutValue(LAYOUT_SEL_KEY, id); }
+function getMenuSummary() {
+  if (!menuSummary) menuSummary = { name: selectedLayout().name, records: loadRecords() };
+  return menuSummary;
+}
 function expandLayout(L) {
   var o = { blocks: [], kings: [], cannons: [], spawns: [], catapults: [], rams: [] };
   L.blocks.forEach(function (b) {
@@ -571,9 +605,17 @@ window.SFCB = {
     return saveLayouts(arr);
   },
   factoryLayout: factoryLayout,
-  saveDefaultLayout: function (L) { var c = cleanLayout(L); c.id = 'default'; c.name = '기본'; defaultMem = c; try { localStorage.setItem(DEFAULT_KEY, JSON.stringify(c)); return true; } catch (e) { return false; } },
-  resetDefaultLayout: function () { defaultMem = null; try { localStorage.removeItem(DEFAULT_KEY); } catch (e) {} },
-  deleteLayout: function (id) { saveLayouts(loadLayouts().filter(function (x) { return x.id !== id; })); if (getSel() === id) setSel('default'); },
+  saveDefaultLayout: function (L) {
+    var c = cleanLayout(L); c.id = 'default'; c.name = '기본';
+    return writeLayoutValue(DEFAULT_KEY, JSON.stringify(c));
+  },
+  resetDefaultLayout: function () { return writeLayoutValue(DEFAULT_KEY, null); },
+  deleteLayout: function (id) {
+    var selected = getSel() === id;
+    var ok = saveLayouts(loadLayouts().filter(function (x) { return x.id !== id; }));
+    if (selected && !setSel('default')) ok = false;
+    return ok;
+  },
   storageOK: function () { try { localStorage.setItem('sfcb_t', '1'); localStorage.removeItem('sfcb_t'); return true; } catch (e) { return false; } }
 };
 
@@ -2994,7 +3036,7 @@ function drawLook3(g, a, pts, k, alpha) {
 var PARTIES = [['solo', '혼자'], ['ai', 'AI와 협동'], ['2p', '2인 협동'], ['watch', 'AI 관전']];
 var REC_KEY = 'sfcb_records_v1';
 function loadRecords() { try { return Object.assign({ bossDmg: 0, bossTime: 0, wave: 0 }, JSON.parse(localStorage.getItem(REC_KEY) || '{}')); } catch (e) { return { bossDmg: 0, bossTime: 0, wave: 0 }; } }
-function saveRecords(r) { try { localStorage.setItem(REC_KEY, JSON.stringify(r)); } catch (e) {} }
+function saveRecords(r) { menuSummary = null; try { localStorage.setItem(REC_KEY, JSON.stringify(r)); } catch (e) {} }
 function fmtTime(fr) { var s = Math.floor(fr / 60); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
 function fmtNum(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
 function isDefMode(m) { return m === 'boss' || m === 'wave'; }
@@ -4115,6 +4157,7 @@ class TitleScene extends Phaser.Scene {
   constructor() { super('Title'); }
   create(data) {
     S = null;
+    menuSummary = null;
     this.pendingEd = data && data.openEditor ? data.openEditor : null;
     this.g = this.add.graphics();
     this.t = 0; this.acc = 0; this.click = null;
@@ -4308,10 +4351,10 @@ class TitleScene extends Phaser.Scene {
       var sel = i === ms.mode;
       o.set((sel ? '▶ ' : '') + MODES[i][1] + (sel ? ' ◀' : '')).setFill(sel ? '#ffe23c' : '#bbbbbb').setScale(sel ? 1.05 : 0.9);
     });
-    this.layT.set('◀  배경: ' + getLayout(getSel()).name + '  ▶');
+    this.layT.set('◀  배경: ' + getMenuSummary().name + '  ▶');
     this.edT.set('[E] 배경 편집 · 새로 만들기');
     if (dm) {
-      var rec = loadRecords();
+      var rec = getMenuSummary().records;
       this.optT.set('최고 기록: ' + (md === 'boss' ? '버틴 시간 ' + fmtTime(rec.bossTime) + ' · 대미지 ' + fmtNum(rec.bossDmg) : rec.wave + '웨이브'));
     } else this.optT.set('[C] 건설 단계: ' + (menuState.build ? '켬' : '끔') + '     [V] 폐허 이어하기: ' + (menuState.ruins ? '켬' : '끔'));
     this.start.set('Enter / F / 클릭: 시작').setAlpha(0.55 + 0.45 * Math.sin(t / 10));
@@ -5153,23 +5196,23 @@ function drawThumb(c, L) {
 $('mgrList').addEventListener('click', function (e) {
   var b = e.target.closest('button[data-act]'); if (!b) return;
   var id = b.closest('.card').dataset.id, L = API.getLayout(id), act = b.dataset.act;
-  if (act === 'use') { API.setSel(id); showManager(); toast('「' + L.name + '」 배경으로 플레이합니다'); }
+  if (act === 'use') { reportStorage(API.setSel(id), '「' + L.name + '」 배경으로 플레이합니다'); showManager(); }
   else if (act === 'edit') {
     editLayout(id);
   } else if (act === 'reset') {
     modal({ title: '기본 배경 되돌리기', text: '고친 기본 배경을 처음 상태로 되돌립니다.', choices: [{ label: '되돌리기', value: 1, cls: 'danger' }, { label: '취소', value: 0 }] }).then(function (r) {
-      if (r.value) { API.resetDefaultLayout(); showManager(); toast('기본 배경을 처음 상태로 되돌렸어요'); }
+      if (r.value) { reportStorage(API.resetDefaultLayout(), '기본 배경을 처음 상태로 되돌렸어요'); showManager(); }
     });
   } else if (act === 'dup') {
     var d = deep(L); d.id = API.newId(); d.name = uniqueName(L.name + ' 복사본'); delete d.builtIn;
-    API.saveUserLayout(d); showManager();
+    reportStorage(API.saveUserLayout(d)); showManager();
   } else if (act === 'ren') {
     modal({ title: '이름 바꾸기', input: L.name, choices: [{ label: '바꾸기', value: 1, cls: 'pri' }, { label: '취소', value: 0 }] }).then(function (r) {
-      if (r.value && r.input.trim()) { L.name = r.input.trim(); API.saveUserLayout(L); showManager(); }
+      if (r.value && r.input.trim()) { L.name = r.input.trim(); reportStorage(API.saveUserLayout(L)); showManager(); }
     });
   } else if (act === 'del') {
     modal({ title: '배경 삭제', text: '「' + L.name + '」을(를) 지울까요? 되돌릴 수 없어요.', choices: [{ label: '삭제', value: 1, cls: 'danger' }, { label: '취소', value: 0 }] }).then(function (r) {
-      if (r.value) { API.deleteLayout(id); showManager(); }
+      if (r.value) { reportStorage(API.deleteLayout(id)); showManager(); }
     });
   } else if (act === 'json') {
     var txt = JSON.stringify(stripLayout(L));
@@ -5188,7 +5231,7 @@ $('mgrNew').onclick = function () {
     var name = (r.input || '').trim() || uniqueName('새 배경'), L;
     if (r.value === 'copy') { L = deep(API.defaultLayout()); delete L.builtIn; L.id = API.newId(); L.name = name; }
     else L = emptyLayout(name);
-    API.saveUserLayout(L); editLayout(L.id);
+    reportStorage(API.saveUserLayout(L)); editLayout(L.id);
   });
 };
 $('mgrImport').onclick = function () {
@@ -5198,7 +5241,7 @@ $('mgrImport').onclick = function () {
       var L = JSON.parse(r.input);
       if (!API.validLayout(L)) throw new Error('bad');
       L.id = API.newId(); L.name = uniqueName(String(L.name || '가져온 배경')); delete L.builtIn;
-      API.saveUserLayout(L); showManager(); toast('「' + L.name + '」을(를) 가져왔어요');
+      reportStorage(API.saveUserLayout(L), '「' + L.name + '」을(를) 가져왔어요'); showManager();
     } catch (e) { toast('배경 JSON이 아니에요. 내용을 다시 확인해 주세요', 3500); }
   });
 };
@@ -5505,13 +5548,17 @@ function restore(json) {
 }
 function undo() { if (undoS.length < 2) return; redoS.push(undoS.pop()); restore(undoS[undoS.length - 1]); }
 function redo() { if (!redoS.length) return; var s = redoS.pop(); undoS.push(s); restore(s); }
+function reportStorage(ok, message) {
+  if (!ok) toast('이 탭에만 반영됐어요. 새로고침 전에 배경 목록에서 JSON을 복사해 주세요.', 6000);
+  else if (message) toast(message, 1800);
+}
 function save(silent) {
   var L = serialize(), total = L.blocks.length * (L.mirror ? 2 : 1);
   if (total > MAX_BLOCKS) { toast('블록이 너무 많아요 (' + total + '개 / 최대 ' + MAX_BLOCKS + '개). 몇 개 지워 주세요', 3500); return false; }
   var isDef = cur && cur.builtIn;
   if (isDef) { L.id = 'default'; L.name = '기본'; L.builtIn = true; }
   var ok = isDef ? API.saveDefaultLayout(L) : API.saveUserLayout(L); cur = L; dirty = false; updateStatus();
-  if (!silent) toast(ok ? '저장했어요' : '저장은 됐지만 이 화면에서는 창을 닫으면 사라져요. JSON 복사로 보관하세요', ok ? 1800 : 5000);
+  reportStorage(ok, silent ? '' : '저장했어요');
   return true;
 }
 

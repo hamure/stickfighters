@@ -5,6 +5,7 @@ class TitleScene extends Phaser.Scene {
   constructor() { super('Title'); }
   create(data) {
     S = null;
+    menuSummary = null;
     this.pendingEd = data && data.openEditor ? data.openEditor : null;
     this.g = this.add.graphics();
     this.t = 0; this.acc = 0; this.click = null;
@@ -198,10 +199,10 @@ class TitleScene extends Phaser.Scene {
       var sel = i === ms.mode;
       o.set((sel ? '▶ ' : '') + MODES[i][1] + (sel ? ' ◀' : '')).setFill(sel ? '#ffe23c' : '#bbbbbb').setScale(sel ? 1.05 : 0.9);
     });
-    this.layT.set('◀  배경: ' + getLayout(getSel()).name + '  ▶');
+    this.layT.set('◀  배경: ' + getMenuSummary().name + '  ▶');
     this.edT.set('[E] 배경 편집 · 새로 만들기');
     if (dm) {
-      var rec = loadRecords();
+      var rec = getMenuSummary().records;
       this.optT.set('최고 기록: ' + (md === 'boss' ? '버틴 시간 ' + fmtTime(rec.bossTime) + ' · 대미지 ' + fmtNum(rec.bossDmg) : rec.wave + '웨이브'));
     } else this.optT.set('[C] 건설 단계: ' + (menuState.build ? '켬' : '끔') + '     [V] 폐허 이어하기: ' + (menuState.ruins ? '켬' : '끔'));
     this.start.set('Enter / F / 클릭: 시작').setAlpha(0.55 + 0.45 * Math.sin(t / 10));

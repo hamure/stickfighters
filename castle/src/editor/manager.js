@@ -52,23 +52,23 @@ function drawThumb(c, L) {
 $('mgrList').addEventListener('click', function (e) {
   var b = e.target.closest('button[data-act]'); if (!b) return;
   var id = b.closest('.card').dataset.id, L = API.getLayout(id), act = b.dataset.act;
-  if (act === 'use') { API.setSel(id); showManager(); toast('「' + L.name + '」 배경으로 플레이합니다'); }
+  if (act === 'use') { reportStorage(API.setSel(id), '「' + L.name + '」 배경으로 플레이합니다'); showManager(); }
   else if (act === 'edit') {
     editLayout(id);
   } else if (act === 'reset') {
     modal({ title: '기본 배경 되돌리기', text: '고친 기본 배경을 처음 상태로 되돌립니다.', choices: [{ label: '되돌리기', value: 1, cls: 'danger' }, { label: '취소', value: 0 }] }).then(function (r) {
-      if (r.value) { API.resetDefaultLayout(); showManager(); toast('기본 배경을 처음 상태로 되돌렸어요'); }
+      if (r.value) { reportStorage(API.resetDefaultLayout(), '기본 배경을 처음 상태로 되돌렸어요'); showManager(); }
     });
   } else if (act === 'dup') {
     var d = deep(L); d.id = API.newId(); d.name = uniqueName(L.name + ' 복사본'); delete d.builtIn;
-    API.saveUserLayout(d); showManager();
+    reportStorage(API.saveUserLayout(d)); showManager();
   } else if (act === 'ren') {
     modal({ title: '이름 바꾸기', input: L.name, choices: [{ label: '바꾸기', value: 1, cls: 'pri' }, { label: '취소', value: 0 }] }).then(function (r) {
-      if (r.value && r.input.trim()) { L.name = r.input.trim(); API.saveUserLayout(L); showManager(); }
+      if (r.value && r.input.trim()) { L.name = r.input.trim(); reportStorage(API.saveUserLayout(L)); showManager(); }
     });
   } else if (act === 'del') {
     modal({ title: '배경 삭제', text: '「' + L.name + '」을(를) 지울까요? 되돌릴 수 없어요.', choices: [{ label: '삭제', value: 1, cls: 'danger' }, { label: '취소', value: 0 }] }).then(function (r) {
-      if (r.value) { API.deleteLayout(id); showManager(); }
+      if (r.value) { reportStorage(API.deleteLayout(id)); showManager(); }
     });
   } else if (act === 'json') {
     var txt = JSON.stringify(stripLayout(L));
@@ -87,7 +87,7 @@ $('mgrNew').onclick = function () {
     var name = (r.input || '').trim() || uniqueName('새 배경'), L;
     if (r.value === 'copy') { L = deep(API.defaultLayout()); delete L.builtIn; L.id = API.newId(); L.name = name; }
     else L = emptyLayout(name);
-    API.saveUserLayout(L); editLayout(L.id);
+    reportStorage(API.saveUserLayout(L)); editLayout(L.id);
   });
 };
 $('mgrImport').onclick = function () {
@@ -97,7 +97,7 @@ $('mgrImport').onclick = function () {
       var L = JSON.parse(r.input);
       if (!API.validLayout(L)) throw new Error('bad');
       L.id = API.newId(); L.name = uniqueName(String(L.name || '가져온 배경')); delete L.builtIn;
-      API.saveUserLayout(L); showManager(); toast('「' + L.name + '」을(를) 가져왔어요');
+      reportStorage(API.saveUserLayout(L), '「' + L.name + '」을(를) 가져왔어요'); showManager();
     } catch (e) { toast('배경 JSON이 아니에요. 내용을 다시 확인해 주세요', 3500); }
   });
 };

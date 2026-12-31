@@ -16,3 +16,4 @@
 - 소스는 [기능별 개발 안내](PROJECT.md)와 [파일 결합 순서](src/modules.json)를 참고하세요. AI 작업 규칙은 [AGENTS.md](AGENTS.md)에 있습니다.
 - `castle/`에서 `python3 build.py`로 오프라인 HTML을 `out/`에 생성합니다. `python3 build.py --update`로 게시용 index.html도 갱신합니다.
 - `python3 build.py --check`와 `node tests/rules.cjs`로 검증합니다. GitHub Actions에서 브라우저 테스트와 단일 HTML 아티팩트 생성도 진행합니다.
+- 저장 공간이 부족하다는 안내가 나타나면 새로고침 전에 배경 목록에서 **JSON 복사**로 보관하거나 공간을 확보한 뒤 다시 저장하세요.

@@ -1,12 +1,39 @@
 // ---------------------------------------------------------------- 배경(성 배치) 저장소
 // 형식: { id, name, mirror, blocks:[{x,y,w,h,mat,a}], kings:[{x,y}], cannons:[{x,y}], spawns:[{x,y}] }
 //  x,y = 블록 중심 / 왕·부활 지점은 발 위치 / 대포는 바닥 가운데. mirror=true면 왼쪽만 저장하고 오른쪽은 좌우 반전.
-var LAYOUT_KEY = 'sfcb_layouts_v1', LAYOUT_SEL_KEY = 'sfcb_layout_sel', layoutMem = null, selMem = 'default';
+var LAYOUT_KEY = 'sfcb_layouts_v1', LAYOUT_SEL_KEY = 'sfcb_layout_sel';
+var DEFAULT_KEY = 'sfcb_default_v1';
+// A quota failure can leave an older, readable value on disk. Prefer pending edits
+// in this tab until that key is saved successfully. Never write on a read.
+var pendingLayouts = new Map(), lastLayoutValues = new Map();
+var menuSummary = null;
+window.addEventListener('storage', function (e) {
+  if (e.key == null || [LAYOUT_KEY, LAYOUT_SEL_KEY, DEFAULT_KEY, REC_KEY].includes(e.key)) {
+    menuSummary = null;
+  }
+});
+function readLayoutValue(key) {
+  if (pendingLayouts.has(key)) return pendingLayouts.get(key);
+  try { lastLayoutValues.set(key, localStorage.getItem(key)); } catch (e) {}
+  return lastLayoutValues.get(key);
+}
+function writeLayoutValue(key, value) {
+  menuSummary = null;
+  try {
+    if (value === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, value);
+    pendingLayouts.delete(key);
+    lastLayoutValues.set(key, value);
+    return true;
+  } catch (e) {
+    pendingLayouts.set(key, value);
+    return false;
+  }
+}
 function r1(v) { return Math.round(v * 10) / 10; }
-var DEFAULT_KEY = 'sfcb_default_v1', defaultMem = null;
 function defaultLayout() {
-  var o = defaultMem;
-  try { var t = JSON.parse(localStorage.getItem(DEFAULT_KEY) || 'null'); if (t) o = t; } catch (e) {}
+  var o;
+  try { o = JSON.parse(readLayoutValue(DEFAULT_KEY) || 'null'); } catch (e) {}
   if (o && validLayout(o)) { var c = cleanLayout(o); c.id = 'default'; c.name = '기본'; c.builtIn = true; c.edited = true; return c; }
   return factoryLayout();
 }
@@ -38,17 +65,24 @@ function cleanLayout(L) {
   };
 }
 function loadLayouts() {
-  try { var a = JSON.parse(localStorage.getItem(LAYOUT_KEY) || 'null'); if (Array.isArray(a)) { layoutMem = a.filter(validLayout); return layoutMem.slice(); } } catch (e) {}
-  return (layoutMem || []).slice();
+  try {
+    var a = JSON.parse(readLayoutValue(LAYOUT_KEY) || 'null');
+    if (Array.isArray(a)) return a.filter(validLayout);
+  } catch (e) {}
+  return [];
 }
 function saveLayouts(arr) {
-  layoutMem = arr.slice();
-  try { localStorage.setItem(LAYOUT_KEY, JSON.stringify(arr)); return true; } catch (e) { return false; }
+  return writeLayoutValue(LAYOUT_KEY, JSON.stringify(arr));
 }
 function allLayouts() { return [defaultLayout()].concat(loadLayouts()); }
 function getLayout(id) { var all = allLayouts(); for (var i = 0; i < all.length; i++) if (all[i].id === id) return all[i]; return all[0]; }
-function getSel() { var v = selMem; try { v = localStorage.getItem(LAYOUT_SEL_KEY) || selMem; } catch (e) {} return getLayout(v).id; }
-function setSel(id) { selMem = id; try { localStorage.setItem(LAYOUT_SEL_KEY, id); } catch (e) {} }
+function selectedLayout() { return getLayout(readLayoutValue(LAYOUT_SEL_KEY) || 'default'); }
+function getSel() { return selectedLayout().id; }
+function setSel(id) { return writeLayoutValue(LAYOUT_SEL_KEY, id); }
+function getMenuSummary() {
+  if (!menuSummary) menuSummary = { name: selectedLayout().name, records: loadRecords() };
+  return menuSummary;
+}
 function expandLayout(L) {
   var o = { blocks: [], kings: [], cannons: [], spawns: [], catapults: [], rams: [] };
   L.blocks.forEach(function (b) {

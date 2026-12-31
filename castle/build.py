@@ -3,7 +3,7 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
-import re
+from tempfile import NamedTemporaryFile
 
 ROOT = Path(__file__).resolve().parent
 SRC = ROOT / 'src'
@@ -47,8 +47,12 @@ def insert(template, marker, content):
 def assemble():
     groups = json.loads(read('modules.json'))
     seen = set()
+    visited = set()
 
     def join(group):
+        if group in visited or group not in groups:
+            raise ValueError(f'Duplicate, recursive or unknown module group: {group}')
+        visited.add(group)
         chunks = []
         for name in groups[group]:
             if name.startswith('@'):
@@ -67,6 +71,8 @@ def assemble():
     game = insert(game, '/* @@POSES@@ */', 'Object.assign(PO, {\n' + read('poses_add.txt') + '\n});')
     game = insert(game, '/*@@NET@@*/', join('network'))
     editor = insert(read('editor.js'), '/*@@EDITOR@@*/\n', join('editor'))
+    if set(groups) != visited:
+        raise ValueError(f'Unused module groups: {sorted(set(groups) - visited)}')
     expected = {p.relative_to(SRC).as_posix() for p in SRC.rglob('*.js')} - {'game.js', 'editor.js'}
     if seen != expected:
         raise ValueError(f'Check modules.json: {sorted(seen ^ expected)}')
@@ -82,6 +88,21 @@ def build(installed=False):
         game=game, editor=editor).encode('utf-8')
 
 
+def write_bundle(target, data):
+    """Keep the previous file intact if a write fails or is interrupted."""
+    if target.exists() and target.read_bytes() == data:
+        return
+    with NamedTemporaryFile(dir=target.parent, delete=False) as tmp:
+        path = Path(tmp.name)
+        try:
+            tmp.write(data)
+            tmp.close()
+            path.chmod(target.stat().st_mode & 0o777 if target.exists() else 0o644)
+            path.replace(target)
+        finally:
+            path.unlink(missing_ok=True)
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--installed', action='store_true', help='Read pinned libraries from node_modules')
@@ -91,9 +112,9 @@ if __name__ == '__main__':
     args = parser.parse_args()
     data = build(args.installed)
     OUTPUT.parent.mkdir(exist_ok=True)
-    OUTPUT.write_bytes(data)
+    write_bundle(OUTPUT, data)
     print(OUTPUT.name, len(data), hashlib.sha256(data).hexdigest())
     if args.update:
-        RELEASE.write_bytes(data)
+        write_bundle(RELEASE, data)
     elif args.check and RELEASE.read_bytes() != data:
         raise SystemExit('Stale castle/index.html. Run python3 castle/build.py --update')

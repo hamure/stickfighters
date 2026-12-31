@@ -7,7 +7,7 @@
 var PARTIES = [['solo', '혼자'], ['ai', 'AI와 협동'], ['2p', '2인 협동'], ['watch', 'AI 관전']];
 var REC_KEY = 'sfcb_records_v1';
 function loadRecords() { try { return Object.assign({ bossDmg: 0, bossTime: 0, wave: 0 }, JSON.parse(localStorage.getItem(REC_KEY) || '{}')); } catch (e) { return { bossDmg: 0, bossTime: 0, wave: 0 }; } }
-function saveRecords(r) { try { localStorage.setItem(REC_KEY, JSON.stringify(r)); } catch (e) {} }
+function saveRecords(r) { menuSummary = null; try { localStorage.setItem(REC_KEY, JSON.stringify(r)); } catch (e) {} }
 function fmtTime(fr) { var s = Math.floor(fr / 60); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
 function fmtNum(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
 function isDefMode(m) { return m === 'boss' || m === 'wave'; }

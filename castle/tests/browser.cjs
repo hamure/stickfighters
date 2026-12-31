@@ -36,7 +36,7 @@ async function run() {
     const context = await browser.newContext({viewport:{width:1366,height:850}});
     context.setDefaultTimeout(60000);
     context.on('page',p => p.on('pageerror',e => {errors.push(e.message);console.error(e.stack);}));
-    let source = path.join(root,'index.html');
+    let source = process.env.CASTLE_PREVIOUS_HTML || path.join(root,'index.html');
     await context.route('**/*', route => route.request().url()===url
       ? route.fulfill({path:source,contentType:'text/html; charset=utf-8'}) : route.abort());
     const page = await context.newPage();
@@ -68,7 +68,21 @@ async function run() {
     await page.keyboard.press('KeyE');
     await page.locator('[data-id="saved"] [data-act="edit"]').click();
     await page.locator('#edName').fill('저장된 성 수정');
+    // Reproduce readable old data plus a rejected write, then retry in this tab.
+    await page.evaluate(() => {
+      window.originalSetItem = Storage.prototype.setItem;
+      Storage.prototype.setItem = function(key,value) {
+        if(key==='sfcb_layouts_v1') throw new DOMException('Storage full','QuotaExceededError');
+        return window.originalSetItem.call(this,key,value);
+      };
+    });
     await page.locator('#edSave').click();
+    assert.match(await page.locator('#edToast').textContent(), /이 탭에만.*JSON/);
+    assert.equal(await page.evaluate(()=>SFCB.getLayout('saved').name),'저장된 성 수정');
+    assert.equal(await page.evaluate(()=>localStorage.getItem('sfcb_layouts_v1')),snapshot.sfcb_layouts_v1);
+    await page.evaluate(()=>{Storage.prototype.setItem = window.originalSetItem;});
+    await page.locator('#edSave').click();
+    console.log('PASS: quota warning, unchanged persisted value, in-tab edits and retry');
     assert.equal(await page.evaluate(()=>SFCB.getLayout('saved').name),'저장된 성 수정');
     await page.reload(); await ready(page);
     assert.equal(await page.evaluate(()=>SFCB.getLayout(SFCB.getSel()).name),'저장된 성 수정');

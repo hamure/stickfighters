@@ -33,6 +33,7 @@
 python3 build.py                 # out/에 기존 이름의 단일 HTML 생성
 python3 build.py --update        # 배포본 index.html도 갱신
 python3 build.py --check         # 소스와 배포본의 바이트 일치 확인
+python3 tests/build_test.py      # 모듈 목록과 빌드 파일 교체 실패 검사
 node tests/rules.cjs             # 조립된 스크립트, 캐릭터, 저장 및 수리 검사
 npm install --no-save --no-package-lock --ignore-scripts playwright@1.62.1
 npx playwright install chromium
@@ -41,7 +42,7 @@ node tests/browser.cjs
 
 기본 빌드는 저장소의 index.html에서 SHA-256으로 확인한 Phaser 3.80.1, Fabric.js 5.3.0, PeerJS 1.5.4만 재사용한다. 게임 코드, 편집기, 화면, 음성은 src/에서 다시 만든다. 배포본이 없으면 기존 방식으로 세 패키지를 정확한 버전으로 설치하고 `python3 build.py --installed --update`를 실행한다. 기존 HTML에서 임의로 게임 소스를 복구하지 않는다.
 
-GitHub Actions의 [castle.yml](../.github/workflows/castle.yml)은 이 게임 또는 워크플로 변경 시 빌드·테스트·CastleBreak 아티팩트 생성을 실행하고 마지막에 배포본 일치 여부를 검사한다. 배포본이 오래됐으면 --update로 갱신해 소스와 함께 커밋한다. 워크플로 자체는 저장소에 쓰거나 사이트를 배포하지 않는다.
+GitHub Actions의 [castle.yml](../.github/workflows/castle.yml)은 이 게임 또는 워크플로의 PR과 main 반영 시 실행한다. 배포본 일치 여부를 먼저 확인하고, 검증 후 CastleBreak 아티팩트를 만든다. 부모 커밋에 배포본이 있으면 그 버전에서 저장한 뒤 새 버전에서 다시 연다. 배포본이 오래됐으면 --update로 갱신해 소스와 함께 커밋한다. 워크플로 자체는 저장소에 쓰거나 사이트를 배포하지 않는다.
 
 ## 저장·통신 호환성
 
@@ -56,3 +57,11 @@ GitHub Actions의 [castle.yml](../.github/workflows/castle.yml)은 이 게임 �
 - 원본과 재빌드한 HTML 2,562,632바이트 일치. SHA-256 `8305108d33afa8643be1cac422cddee5ce1d9c2ec147116f8f17f67c6ea235e3`. 게임 규칙·저장 형식·배포 경로 변경 없음.
 - Node 검사 통과. 13개 캐릭터, 웨이브, 수리, 6개 저장 키, 과거 배경과 저장 차단 환경을 검사했다.
 - [Chromium 자동 검사 통과](https://github.com/hamure/stickfighters/actions/runs/52924082309). 같은 주소에서 저장 후 재빌드본으로 교체, 편집기 저장·건설·일시정지·복귀, AI·2인·관전·보스·웨이브 전투 진입, 두 페이지 간 모의 화면 및 입력 전송, 844×390 오프라인 실행을 확인했다. 기기 실측이나 공용 중계 서버 대전은 포함하지 않았다.
+
+
+## 2026-12-31 저장 안정성과 메뉴 성능 개선
+
+- 저장 공간이 부족해도 사용자가 방금 편집한 배경과 선택값을 현재 탭에서 유지한다. 저장 실패 시 JSON 복사를 안내한다. 저장 공간을 확보한 뒤 다시 저장하면 영구 저장된다. 새로고침 전에는 반드시 저장 성공 또는 JSON 복사를 확인한다.
+- 선택한 배경의 삭제 시 기본 배경으로 선택값도 갱신한다. 배경 이름과 기록은 메뉴에서 재사용하고, 저장·선택·외부 탭 변경·메뉴 진입 시 갱신한다. 600회 연속 메뉴 조회에서 저장소 읽기 4회 확인.
+- 빌드 파일은 임시 파일에 쓴 뒤 교체한다. 모듈 중복·누락·순환 및 교체 실패 테스트와 저장 용량 부족·재시도 검사를 추가했다. PR과 main에만 자동 검사를 걸어 PR 브랜치 중복 실행을 줄였다.
+- 이전 구조 분리 단계 이후 위 동작을 수정해 배포본이 달라졌다. 저장 키 및 JSON 형식, 전투 규칙, 배포 URL은 유지한다. Node·Python 검사 통과. [브라우저 검사 결과](https://github.com/hamure/stickfighters/pull/1/checks).
