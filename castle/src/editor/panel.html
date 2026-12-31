@@ -1,0 +1,44 @@
+
+<div id="ed" class="hide">
+  <div id="edMgr">
+    <div class="mtop"><h2>배경 편집</h2>
+      <button id="mgrNew" class="pri">+ 새 배경</button>
+      <button id="mgrImport">JSON 가져오기</button>
+      <button id="mgrClose">닫기 <kbd>Esc</kbd></button>
+    </div>
+    <div class="mnote">'기본' 배경도 직접 고칠 수 있어요. 「처음 상태로」를 누르면 원래 기본 배경으로 돌아가요. 만든 배경은 이 브라우저에 저장되니, 다른 PC로 옮길 때는 「JSON 복사」를 쓰세요.</div>
+    <div id="mgrList"></div>
+  </div>
+  <div id="edMain" class="hide">
+    <div class="etop">
+      <button id="edBack" class="lonly">← 목록</button>
+      <input id="edName" class="lonly" maxlength="30" aria-label="배경 이름">
+      <button id="edSave" class="pri lonly">저장</button>
+      <b id="bTitle" class="bonly btitle">1P 성 짓기</b>
+      <span class="bonly bstat">남은 시간 <b id="bTime">60</b>초 · 예산 <b id="bMoney">0</b></span>
+      <button id="edUndo">↶ 되돌리기</button>
+      <button id="edRedo">↷ 다시</button>
+      <label class="tg lonly"><input type="checkbox" id="edMirror"> 좌우 대칭</label>
+      <span class="sp"></span>
+      <button id="edFit">화면 맞춤</button>
+      <button id="edReset" class="lonly">기본 배치 불러오기</button>
+      <button id="edClear" class="danger lonly">블록 모두 지우기</button>
+      <button id="edTest" class="pri lonly">▶ 테스트 플레이</button>
+      <button id="bLoadDef" class="bonly">기본 성 불러오기</button>
+      <button id="bRepairAll" class="bonly">모두 수리</button>
+      <button id="bClearMine" class="bonly danger">내 블록 모두 치우기</button>
+      <button id="bDone" class="bonly pri">완료 ▶</button>
+    </div>
+    <aside>
+      <h4>재질</h4><div id="palMat"></div>
+      <h4>블록 놓기</h4><div id="palShape"></div>
+      <h4>공성 무기</h4><div id="palSiege"></div>
+      <p class="dim">나무: 가볍고 잘 부서짐<br>돌: 무겁고 튼튼함<br>쇠: 아주 튼튼함</p>
+    </aside>
+    <div id="stageWrap"><canvas id="fc"></canvas></div>
+    <aside id="props"></aside>
+    <div class="ebot"><span id="edStat"></span><span id="edHint"></span></div>
+  </div>
+  <div id="edModal" class="hide"></div>
+  <div id="edToast"></div>
+</div>
