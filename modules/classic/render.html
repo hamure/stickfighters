@@ -1,0 +1,44 @@
+// ---------------------------------------------------------------- render
+function render() {
+  var m = game.mode === 'pause' ? game.pauseFrom : game.mode;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (game.mode === 'keys') { drawKeys(); return; }
+  if (m === 'menu') { drawMenu(); }
+  else if (m === 'select') { drawSelect(); }
+  else if (m === 'vscard') { drawVSCard(); }
+  else if (m === 'result') { drawResult(); }
+  else if (m === 'replay') { drawReplay(); }
+  else {
+    var sx = 0, sy = 0;
+    if (game.shake > 0) { sx = rnd(-game.shake, game.shake); sy = rnd(-game.shake, game.shake); }
+    ctx.save(); ctx.translate(sx, sy);
+    if (m === 'revive' && game.rev) {
+      var sc0 = game.scene, sc1 = {};
+      for (var key in sc0) sc1[key] = sc0[key];
+      sc1.fs = sc0.fs.filter(function (v) { return v.idx !== game.rev.i; }); sc1.words = [];
+      drawWorld(sc1); drawRevive();
+    } else drawWorld(game.scene);
+    ctx.restore();
+    drawHUD();
+    drawOverlay();
+    if (m === 'ko') drawRevivePrompt();
+    if (game.flash > 0) { ctx.fillStyle = 'rgba(255,255,255,' + (game.flash / 6) + ')'; ctx.fillRect(0, 0, W, H); }
+  }
+  if (game.mode === 'pause') drawPause();
+  if (muted) { ctx.font = '700 26px ' + FONT; ctx.textAlign = 'right'; ctx.textBaseline = 'top'; ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillText('소리 꺼짐 (M)', W - 20, H - 40); }
+}
+var last = performance.now(), acc = 0, STEP = 1000 / 60;
+function loop(now) {
+  requestAnimationFrame(loop);
+  var dt = now - last; last = now; if (dt > 250) dt = 250; acc += dt;
+  var n = 0; while (acc >= STEP && n < 5) { frame(); acc -= STEP; n++; }
+  if (n >= 5) acc = 0;
+  render();
+}
+requestAnimationFrame(loop);
+window.__game = game;
+}
+
+</script>
+</body>
+</html>

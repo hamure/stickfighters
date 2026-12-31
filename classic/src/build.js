@@ -1,5 +1,6 @@
 // 원본 게임(src/original.html) + 온라인 코드(src/net.js) → 온라인 버전(index.html)
 // 사용법: node src/build.js [출력 파일]   (기본: 저장소 맨 위의 index.html)
+require('../../tools/parts.cjs');
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const ORIG = path.join(__dirname, 'original.html'), NETJS = path.join(__dirname, 'net.js');
 const OUT = path.resolve(process.argv[2] || path.join(__dirname, '..', 'index.html'));
@@ -102,6 +103,7 @@ if (failed.length) {
 // 스크립트 문법 검사
 const scripts = src.split('<script>').slice(1).map(function (x) { return x.split('</script>')[0]; });
 const main = scripts.reduce(function (a, b) { return b.length > a.length && b.indexOf('var NET_VER') >= 0 ? b : a; }, '');
+if (!main) throw Error("온라인 스크립트 누락");
 try { new Function(main); } catch (e) { console.error('만들어진 게임 코드에 문법 오류가 있어요: ' + e.message); process.exit(4); }
 // 시뮬레이션에서 Math.random을 직접 쓰면 두 화면이 어긋날 수 있다 (자동 보정은 되지만 알려 준다)
 const known = ['(simRng ? simRng() : Math.random())', 'd[i] = Math.random() * 2 - 1', 's.start(t, Math.random() * 0.4)', 'NET_CODECH[Math.floor(Math.random()', 'Math.floor(Math.random() * 4294967295)'];

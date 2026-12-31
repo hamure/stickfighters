@@ -1,0 +1,67 @@
+{
+  "game/src/editor/CharEditor.js": [
+    "CharEditor/setup.inc.js",
+    "CharEditor/graphics.inc.js",
+    "CharEditor/templates.inc.js",
+    "CharEditor/init.inc.js",
+    "CharEditor/canvas.inc.js",
+    "CharEditor/tabs.inc.js",
+    "CharEditor/tools.inc.js",
+    "CharEditor/panels.inc.js",
+    "CharEditor/preview.inc.js",
+    "CharEditor/storage.inc.js",
+    "CharEditor/bindings.inc.js"
+  ],
+  "game/src/editor/StageEditor.js": [
+    "StageEditor/setup.inc.js",
+    "StageEditor/init.inc.js",
+    "StageEditor/canvas.inc.js",
+    "StageEditor/stage.inc.js",
+    "StageEditor/tools.inc.js",
+    "StageEditor/transform.inc.js",
+    "StageEditor/transfer.inc.js",
+    "StageEditor/library.inc.js",
+    "StageEditor/bindings.inc.js",
+    "StageEditor/panel.inc.js"
+  ],
+  "game/src/game/vehicle.js": [
+    "vehicle/mount.inc.js",
+    "vehicle/control.inc.js",
+    "vehicle/hit.inc.js",
+    "vehicle/flight.inc.js",
+    "vehicle/weapons.inc.js",
+    "vehicle/slam.inc.js",
+    "vehicle/land.inc.js",
+    "vehicle/install.inc.js"
+  ],
+  "classic/src/original.html": [
+    "classic/head.html",
+    "classic/style.css",
+    "classic/canvas.html",
+    "classic/voices.html",
+    "classic/boot.html",
+    "classic/audio.js",
+    "classic/input.js",
+    "classic/poses.js",
+    "classic/characters.js",
+    "classic/state.js",
+    "classic/moves.js",
+    "classic/spawns.js",
+    "classic/effects.js",
+    "classic/fighter.js",
+    "classic/animation.js",
+    "classic/round.js",
+    "classic/revive.js",
+    "classic/drawing.js",
+    "classic/hud.js",
+    "classic/menu.js",
+    "classic/select.js",
+    "classic/render.html"
+  ],
+  "classic/src/net.js": [
+    "online/connection.js",
+    "online/lobby.js",
+    "online/lockstep.js",
+    "online/resync.js"
+  ]
+}

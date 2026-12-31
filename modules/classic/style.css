@@ -1,0 +1,8 @@
+/* VOICE: arcade fight, loud and comic
+   IDEA: the original stick-figure film turned into a playable cabinet
+   PICTURE: the full-screen fight canvas itself
+   COLOUR and TYPE: white paper stage, orange vs charcoal, heavy Korean display type
+   LAYOUT: one 16:9 canvas centred, letterboxed in black */
+html,body{margin:0;height:100%;background:#0d0d10;overflow:hidden}
+#wrap{position:fixed;top:0;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center}
+canvas{display:block;background:#fff;outline:none;touch-action:none}

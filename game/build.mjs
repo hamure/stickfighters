@@ -4,7 +4,9 @@ import * as esbuild from 'esbuild';
 import fs from 'fs';
 import path from 'path';
 
-const root = path.dirname(new URL(import.meta.url).pathname);
+import { fileURLToPath } from 'node:url';
+import '../tools/parts.cjs';
+const root = path.dirname(fileURLToPath(import.meta.url));
 const dist = path.join(root, 'dist');
 fs.mkdirSync(path.join(dist, 'assets'), { recursive: true });
 
