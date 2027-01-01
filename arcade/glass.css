@@ -1,0 +1,20 @@
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+body{margin:0;overflow:hidden;background:#030a19;color:#eaf6ff;font:700 16px system-ui;--bar:calc(42px + env(safe-area-inset-top));--gap:max(2vw,env(safe-area-inset-left),env(safe-area-inset-right));--bottom:max(3vh,env(safe-area-inset-bottom));--d:clamp(84px,min(18vw,32vh),154px)}
+header{height:var(--bar);padding:env(safe-area-inset-top) var(--gap) 0;display:grid;align-items:center;grid-template-columns:1fr auto 1fr;background:linear-gradient(#0c2141,#03112b);border-bottom:1px solid #486893}
+button{font:inherit;color:inherit;border:0;background:none;touch-action:none;padding:0}
+nav,#pause{border:1px solid #96d5ff;background:#081930;border-radius:22px}
+nav button{width:clamp(70px,14vw,138px);height:30px;border-radius:22px}
+[aria-pressed=true]{background:linear-gradient(#158fff,#0737bb);box-shadow:inset 0 0 5px 2px #77f4ff,0 0 10px #008cff}
+#pause{justify-self:end;width:40px;height:32px;border-radius:10px}
+iframe{position:absolute;inset:var(--bar) 0 0;border:none;width:100%;height:calc(100% - var(--bar));border-radius:12px}
+section{position:fixed;bottom:var(--bottom);left:var(--gap);right:var(--gap);pointer-events:none;--t:193 222 250}
+.duo section{right:51%;--t:76 165 255}
+.duo section+section{left:51%;right:var(--gap);--t:255 92 114}
+section button{pointer-events:auto;position:absolute;bottom:0;display:grid;place-items:center;width:calc(var(--d)*.61);aspect-ratio:1;border-radius:50%;border:2px solid rgb(var(--t)/.97);background:linear-gradient(155deg,rgb(var(--t)/.52),rgb(var(--t)/.08) 45%,rgb(var(--t)/.34)),#06224648;box-shadow:inset 0 1px 9px #fff9,0 0 12px rgb(var(--t)/.5);backdrop-filter:blur(3px);font:800 calc(var(--d)*.29) system-ui;text-shadow:0 1px 5px #081b39}
+.stick{width:var(--d);left:0}
+.stick i{width:47%;height:47%;border-radius:50%;background:rgb(var(--t)/.65);box-shadow:inset 0 2px 7px white,0 2px 8px #0004}
+.a{right:1%;bottom:calc(var(--d)*.22)}
+.b{right:calc(var(--d)*.75)}
+section button.on{background:rgb(var(--t)/.72);box-shadow:0 0 16px rgb(var(--t))}
+@media(orientation:portrait){body{--d:min(28vw,145px);--bottom:8vh}.duo section{left:4%;right:4%;bottom:calc(var(--bottom) + var(--d) + 20px)}.duo section+section{left:4%;right:4%;bottom:var(--bottom)}body.duo iframe{height:calc(100% - var(--bar) - 2 * var(--d) - var(--bottom) - 26px)}}
+@media(max-width:520px){strong{font-size:12px}nav button{font-size:14px;width:64px}}

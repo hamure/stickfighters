@@ -1,0 +1,23 @@
+name: Glass controls
+on:
+  push:
+    paths: ['arcade/**', '.github/workflows/glass.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  touch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          npm install --ignore-scripts --no-save --no-package-lock playwright@1.62.1
+          npx playwright install chromium --only-shell
+          python3 -m http.server 8123 --bind 127.0.0.1 >/tmp/serve.log 2>&1 &
+          node arcade/test.cjs
